@@ -36,6 +36,7 @@
         <a href="#pencere">Pencere</a>
         <a href="#akis">Akış</a>
         <a href="#platformlar">Platformlar</a>
+        <a href="#hesaplar">Hesaplar</a>
         <a href="#formatlar">Formatlar</a>
       </nav>
       <button class="btn btn-ink" type="button" data-copy>
@@ -306,6 +307,113 @@
         </div>
       </section>
 
+      <section class="accounts" id="hesaplar" aria-labelledby="hesaplar-title">
+        <div class="wrap">
+          <p class="kicker">Hesaplar</p>
+          <h2 id="hesaplar-title">Kim <span class="cmd-inline">!clip</span> yazsın?</h2>
+          <p class="lede">
+            Kick ve Twitch kanalını bağla. Sonra o sohbette komutu yazmasına izin
+            verdiğin kişileri ekle. Birden fazla kişi olabilir.
+          </p>
+          <p class="dev-note">
+            <strong>Geliştirme bağlantısı.</strong> Bu ortamda Kick veya Twitch
+            OAuth uygulaması yok. Kanal adını sen yazarsın; istemci sırrı ve
+            erişim jetonu istenmez. Bağlantı ve atamalar bu tarayıcıda kalır.
+          </p>
+          <p class="persist-warning" data-persist-warning hidden>
+            Kayıt yazılamadı. Sayfa yenilenince bağlantı silinebilir.
+          </p>
+
+          <div class="account-grid">
+            <article class="account-card" data-platform="kick" data-connected="false" aria-labelledby="kick-title">
+              <div class="account-top">
+                <span class="num">01</span>
+                <p class="status-pill" data-pill>
+                  <span class="sr-only">Kick durumu: </span>
+                  <span data-pill-text>bağlı değil</span>
+                </p>
+              </div>
+              <h3 id="kick-title">Kick</h3>
+              <p class="account-offline" data-offline>
+                Bağla, sonra bu sohbette !clip yazacak kişileri ekle.
+              </p>
+              <p class="account-channel" data-channel-line hidden>
+                <span>kanal</span>
+                <strong data-channel-name></strong>
+              </p>
+              <div class="account-actions">
+                <button class="btn btn-signal" type="button" data-connect aria-haspopup="dialog">Kick bağla</button>
+                <button class="btn" type="button" data-disconnect hidden>Bağlantıyı kes</button>
+              </div>
+              <form class="assignee-form" data-assignee-form action="#hesaplar" novalidate hidden>
+                <p class="assignee-title"><span class="cmd-inline">!clip</span> yazabilecekler</p>
+                <p class="assignee-help">Bu sohbette komutu yalnızca eklediğin kişiler çalıştırır.</p>
+                <ul class="assignee-list" data-list aria-label="Kick için !clip yazabilecekler"></ul>
+                <p class="assignee-empty" data-empty>Henüz kimse yok.</p>
+                <div class="assignee-add">
+                  <label class="sr-only" for="kick-assignee">Kick için kullanıcı adı</label>
+                  <input
+                    id="kick-assignee"
+                    data-assignee-input
+                    name="assignee"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    maxlength="32"
+                    placeholder="kullanıcı adı"
+                  />
+                  <button class="btn btn-ink" type="submit">Ekle</button>
+                </div>
+                <p class="form-error" data-error role="alert"></p>
+              </form>
+            </article>
+
+            <article class="account-card" data-platform="twitch" data-connected="false" aria-labelledby="twitch-title">
+              <div class="account-top">
+                <span class="num">02</span>
+                <p class="status-pill" data-pill>
+                  <span class="sr-only">Twitch durumu: </span>
+                  <span data-pill-text>bağlı değil</span>
+                </p>
+              </div>
+              <h3 id="twitch-title">Twitch</h3>
+              <p class="account-offline" data-offline>
+                Bağla, sonra bu sohbette !clip yazacak kişileri ekle.
+              </p>
+              <p class="account-channel" data-channel-line hidden>
+                <span>kanal</span>
+                <strong data-channel-name></strong>
+              </p>
+              <div class="account-actions">
+                <button class="btn btn-signal" type="button" data-connect aria-haspopup="dialog">Twitch bağla</button>
+                <button class="btn" type="button" data-disconnect hidden>Bağlantıyı kes</button>
+              </div>
+              <form class="assignee-form" data-assignee-form action="#hesaplar" novalidate hidden>
+                <p class="assignee-title"><span class="cmd-inline">!clip</span> yazabilecekler</p>
+                <p class="assignee-help">Bu sohbette komutu yalnızca eklediğin kişiler çalıştırır.</p>
+                <ul class="assignee-list" data-list aria-label="Twitch için !clip yazabilecekler"></ul>
+                <p class="assignee-empty" data-empty>Henüz kimse yok.</p>
+                <div class="assignee-add">
+                  <label class="sr-only" for="twitch-assignee">Twitch için kullanıcı adı</label>
+                  <input
+                    id="twitch-assignee"
+                    data-assignee-input
+                    name="assignee"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    maxlength="32"
+                    placeholder="kullanıcı adı"
+                  />
+                  <button class="btn btn-ink" type="submit">Ekle</button>
+                </div>
+                <p class="form-error" data-error role="alert"></p>
+              </form>
+            </article>
+          </div>
+        </div>
+      </section>
+
       <section class="formats" id="formatlar">
         <div class="wrap">
           <div class="formats-head">
@@ -397,7 +505,39 @@
         <p>© 2026</p>
       </div>
     </footer>
+    <dialog
+      class="link-dialog"
+      id="link-dialog"
+      aria-modal="true"
+      aria-labelledby="link-dialog-title"
+      aria-describedby="link-dialog-body"
+    >
+      <form method="dialog">
+        <p class="kicker" data-dialog-kicker>Geliştirme bağlantısı</p>
+        <h3 id="link-dialog-title">Kanalı bağla</h3>
+        <p class="dialog-body" id="link-dialog-body"></p>
+        <div class="field" data-channel-field>
+          <label for="link-channel">Kanal adı</label>
+          <input
+            id="link-channel"
+            name="channel"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            maxlength="32"
+            placeholder="ornek_kanal"
+          />
+          <p class="field-hint">2–25 karakter. Harf, rakam ve alt çizgi. Baştaki @ silinir.</p>
+        </div>
+        <p class="form-error" data-dialog-error role="alert"></p>
+        <div class="dialog-actions">
+          <button class="btn" type="button" data-cancel>Vazgeç</button>
+          <button class="btn btn-signal" type="submit" data-confirm>Bağla</button>
+        </div>
+      </form>
+    </dialog>
     <p class="sr-only" id="copy-status" aria-live="polite"></p>
+    <p class="sr-only" id="account-live" aria-live="polite"></p>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
