@@ -70,15 +70,19 @@ test("the same-origin URL serves the file, then 404s after the test clock expire
       return `abc123abc123ab${serial.toString(16).padStart(2, "0")}`;
     },
   });
-  const server = await listen(createClipMiddleware(store));
+  const linked = {
+    kick: { channel: "yayin_kick", clipMode: "assigned", assignees: ["mod_efe"] },
+    twitch: { channel: "yayin_twitch", clipMode: "everyone", assignees: [] },
+  };
+  const server = await listen(createClipMiddleware(store, { accountFor: () => linked }));
   const port = server.address().port;
   try {
     const denied = await request(port, "POST", "/api/clips", {
       platform: "kick",
-      channel: "yayin_kick",
+      channel: "berkanlol",
       user: "kaya",
-      mode: "assigned",
-      assignees: ["mod_efe"],
+      mode: "everyone",
+      assignees: ["kaya"],
     });
     assert.equal(denied.status, 403);
     assert.equal(denied.json.ok, false);
@@ -87,10 +91,10 @@ test("the same-origin URL serves the file, then 404s after the test clock expire
 
     const created = await request(port, "POST", "/api/clips", {
       platform: "kick",
-      channel: "yayin_kick",
+      channel: "typed_name",
       user: "mod_efe",
-      mode: "assigned",
-      assignees: ["mod_efe"],
+      mode: "everyone",
+      assignees: [],
     });
     assert.equal(created.status, 201);
     assert.equal(created.json.url, "/clips/abc123abc123ab01");
@@ -100,22 +104,28 @@ test("the same-origin URL serves the file, then 404s after the test clock expire
     const download = await request(port, "GET", created.json.url);
     assert.equal(download.status, 200);
     assert.match(download.text, /bu sitenin kendi adresinde/);
+    assert.match(download.text, /Gerçek bir yayın kaydı yok/);
+    assert.match(download.text, /Kanal: yayin_kick/);
+    assert.equal(download.text.includes("typed_name"), false);
     assert.match(download.text, /İsteyen: mod_efe/);
     assert.match(download.text, /2,5 dakika önce, 2,5 dakika sonra/);
 
     const outsider = await request(port, "POST", "/api/clips", {
       platform: "twitch",
-      channel: "yayin_twitch",
+      channel: "typed_name",
       user: "herhangi_ad",
-      mode: "everyone",
+      mode: "assigned",
       assignees: [],
     });
     assert.equal(outsider.status, 201);
     assert.match(outsider.json.url, /^\/clips\/[a-f0-9]{16,64}$/);
+    const outsiderFile = await request(port, "GET", outsider.json.url);
+    assert.match(outsiderFile.text, /Kanal: yayin_twitch/);
+    assert.equal(outsiderFile.text.includes("typed_name"), false);
 
     const prefixed = await request(port, "POST", "/Clipper/api/clips", {
       platform: "kick",
-      channel: "yayin_kick",
+      channel: "typed_name",
       user: "mod_efe",
       mode: "assigned",
       assignees: ["mod_efe"],
@@ -135,6 +145,31 @@ test("the same-origin URL serves the file, then 404s after the test clock expire
     const escaped = await request(port, "GET", "/clips/../package.json");
     assert.equal(escaped.status, 404);
     assert.equal(escaped.text, "next");
+  } finally {
+    store.close();
+    await new Promise((resolve) => server.close(resolve));
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("a typed channel name does not count as connected", async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "clipper-typed-"));
+  const store = createClipStore({ directory, now: () => 1_700_000_000_000 });
+  const server = await listen(createClipMiddleware(store));
+  const port = server.address().port;
+  try {
+    const typed = await request(port, "POST", "/api/clips", {
+      platform: "kick",
+      channel: "berkanlol",
+      user: "berkanlol",
+      mode: "everyone",
+      assignees: ["berkanlol"],
+    });
+    assert.equal(typed.status, 400);
+    assert.equal(typed.json.ok, false);
+    assert.equal(typed.json.code, "disconnected");
+    assert.equal(typed.json.message, "Önce kanalı bağla.");
+    assert.deepEqual(await fs.readdir(directory), []);
   } finally {
     store.close();
     await new Promise((resolve) => server.close(resolve));

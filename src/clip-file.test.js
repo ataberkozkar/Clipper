@@ -18,6 +18,8 @@ test("static files expire on a short clock while the product lifetime stays 30 m
   });
   assert.match(body, /İndirme süresi: 30 dakika/);
   assert.match(body, /bu sitenin kendi adresinde/);
+  assert.match(body, /Gerçek bir yayın kaydı yok/);
+  assert.match(body, /Kick veya Twitch videosu çekilmedi/);
 });
 
 test("clip paths stay under the site prefix", () => {

@@ -1,7 +1,9 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createClipStore } from "./clip-store.js";
+import { emptyState } from "../src/accounts.js";
 import { LINK_TTL_MS } from "../src/clips.js";
+import { createAuthMiddleware, createSiteAuth, readCookie, SESSION_COOKIE } from "./auth-http.js";
+import { createClipStore } from "./clip-store.js";
 
 const CLIP_PATH = /\/clips\/([a-f0-9]{16,64})$/;
 
@@ -55,16 +57,17 @@ function statusFor(code) {
   return 400;
 }
 
-export function createClipMiddleware(store) {
+export function createClipMiddleware(store, options = {}) {
+  const accountFor = typeof options.accountFor === "function" ? options.accountFor : () => emptyState();
   return function clipMiddleware(req, res, next) {
-    handle(store, req, res, next).catch(() => {
+    handle(store, accountFor, req, res, next).catch(() => {
       if (res.headersSent || res.writableEnded) return;
       sendJson(res, 500, { ok: false, code: "error", message: "Klip sunucusu hata verdi." });
     });
   };
 }
 
-async function handle(store, req, res, next) {
+async function handle(store, accountFor, req, res, next) {
   const url = new URL(req.url ?? "/", "http://127.0.0.1");
 
   const prefix = req.method === "POST" ? apiPrefix(url.pathname) : null;
@@ -86,12 +89,14 @@ async function handle(store, req, res, next) {
       return;
     }
 
+    const accounts = await accountFor(req);
+    const linked = accounts && typeof accounts === "object" ? accounts[input.platform] : null;
     const created = await store.create({
       platform: input.platform,
-      channel: input.channel,
       user: input.user,
-      mode: input.mode,
-      assignees: input.assignees,
+      channel: linked?.channel ?? null,
+      mode: linked?.clipMode === "everyone" ? "everyone" : "assigned",
+      assignees: Array.isArray(linked?.assignees) ? linked.assignees : [],
     });
     if (!created.ok) {
       sendJson(res, statusFor(created.code), {
@@ -136,6 +141,7 @@ async function handle(store, req, res, next) {
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 let shared = null;
+let sharedAuth = null;
 
 function siteStore() {
   if (!shared) {
@@ -148,12 +154,26 @@ function siteStore() {
   return shared;
 }
 
+function siteAuth() {
+  if (!sharedAuth) sharedAuth = createSiteAuth();
+  return sharedAuth;
+}
+
 function mount(server) {
   const store = siteStore();
-  server.middlewares.use(createClipMiddleware(store));
+  const auth = siteAuth();
+  server.middlewares.use(createAuthMiddleware(auth));
+  server.middlewares.use(createClipMiddleware(store, {
+    accountFor(req) {
+      const session = auth.sessionFromId(readCookie(req.headers.cookie, SESSION_COOKIE));
+      return auth.publicView(session).accounts;
+    },
+  }));
   server.httpServer?.once("close", () => {
     store.close();
+    auth.close();
     shared = null;
+    sharedAuth = null;
   });
 }
 
