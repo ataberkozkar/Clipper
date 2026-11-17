@@ -20,6 +20,7 @@ export function renderClipFile(record) {
     "Clipper klip",
     "Bu dosya bu sitenin kendi adresinde durur.",
     "Gerçek bir yayın kaydı yok. Kick veya Twitch videosu çekilmedi.",
+    ...(typeof record.videoGap === "string" && record.videoGap.trim() ? [record.videoGap.trim()] : []),
     "",
     `Platform: ${platformLabel(record.platform)}`,
     `Kanal: ${record.channel}`,

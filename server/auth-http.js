@@ -6,6 +6,22 @@ const BODY_LIMIT = 4 * 1024;
 const HOST = /^(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
 const ROUTE = /^(?:\/[^/]+)?\/api\/auth(?:\/(session|logout|account)|\/(google|kick|twitch)\/(start|callback))?$/;
 
+/** Origin of this dev site. A webhook Host header is not accepted here. */
+export function sameSiteOrigin(value) {
+  if (typeof value !== "string" || value.length > 200) return "";
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return "";
+  }
+  if (url.username || url.password || url.search || url.hash) return "";
+  if (url.pathname !== "/" && url.pathname !== "") return "";
+  if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+  if (!HOST.test(url.host)) return "";
+  return url.origin;
+}
+
 export function requestOrigin(req) {
   const host = req.headers?.host;
   if (typeof host !== "string" || !HOST.test(host)) return null;
@@ -182,7 +198,7 @@ async function handle(auth, req, res, next) {
   }
 
   if (route.kind === "logout") {
-    auth.logout(session);
+    await auth.logout(session);
     res.setHeader("Set-Cookie", cookie("", secure));
     sendJson(res, 200, auth.publicView(null));
     return;
@@ -200,7 +216,7 @@ async function handle(auth, req, res, next) {
     });
     return;
   }
-  const result = auth.mutate(session, body);
+  const result = await auth.mutate(session, body);
   if (!result.ok) {
     sendJson(res, result.status, { ok: false, code: result.code, message: result.message });
     return;
@@ -208,6 +224,6 @@ async function handle(auth, req, res, next) {
   sendJson(res, result.status, result.view);
 }
 
-export function createSiteAuth() {
-  return createAuthService();
+export function createSiteAuth(options) {
+  return createAuthService(options);
 }

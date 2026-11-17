@@ -34,7 +34,7 @@ const TOKEN = {
 
 const SCOPE = {
   google: "openid email profile",
-  kick: "user:read channel:read",
+  kick: "user:read channel:read chat:write events:subscribe",
   twitch: "user:read:email",
 };
 
@@ -145,7 +145,15 @@ async function exchangeCode(fetchImpl, provider, { id, secret, code, verifier, r
   });
   const token = result.body?.access_token;
   if (!result.ok || typeof token !== "string" || token.length < 1 || token.length > 8192) return null;
-  return token;
+  const refresh = result.body?.refresh_token;
+  const expiresIn = Number(result.body?.expires_in);
+  const refreshExpiresIn = Number(result.body?.refresh_expires_in);
+  return {
+    accessToken: token,
+    refreshToken: typeof refresh === "string" && refresh.length <= 8192 ? refresh : "",
+    expiresIn: Number.isFinite(expiresIn) ? expiresIn : 0,
+    refreshExpiresIn: Number.isFinite(refreshExpiresIn) ? refreshExpiresIn : 0,
+  };
 }
 
 async function googleProfile(fetchImpl, accessToken) {
@@ -178,7 +186,14 @@ async function kickChannel(fetchImpl, accessToken) {
   const row = rows.find((item) => String(item?.broadcaster_user_id) === String(userId)) ?? null;
   if (!row || typeof row.slug !== "string") return null;
   const parsed = normalizeName(row.slug);
-  return parsed.ok ? parsed.value : null;
+  const id = kickUserId(userId);
+  return parsed.ok && id ? { channel: parsed.value, userId: id } : null;
+}
+
+function kickUserId(value) {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) return String(value);
+  if (typeof value === "string" && /^[1-9]\d{0,18}$/.test(value)) return value;
+  return "";
 }
 
 async function twitchChannel(fetchImpl, accessToken, clientId) {
@@ -198,17 +213,21 @@ async function twitchChannel(fetchImpl, accessToken, clientId) {
 
 /**
  * Google sign-in, then Kick and Twitch OAuth.
- * Access tokens stay inside the exchange and are not stored or returned.
  * A channel is recorded only from the provider profile, never from a typed name.
+ * The Kick access token stays in server memory so the chat listener can subscribe
+ * and post. It is not put on the session object and not returned to the browser.
  */
 export function createAuthService({
   env = process.env,
   fetchImpl = globalThis.fetch,
   now = () => Date.now(),
   random = randomBytes,
+  onKickReady = null,
+  onKickClear = null,
 } = {}) {
   const sessions = new Map();
   const pending = new Map();
+  const kickTokens = new Map();
 
   function newId() {
     return random(32).toString("hex");
@@ -217,11 +236,113 @@ export function createAuthService({
   function sweep() {
     const time = now();
     for (const [id, session] of sessions) {
-      if (session.expiresAt <= time) sessions.delete(id);
+      if (session.expiresAt <= time) {
+        sessions.delete(id);
+        const accessToken = dropKick(id);
+        if (accessToken) Promise.resolve(onKickClear?.(id, accessToken)).catch(() => {});
+      }
     }
     for (const [state, attempt] of pending) {
       if (attempt.expiresAt <= time) pending.delete(state);
     }
+  }
+
+  function expiry(seconds, fallback) {
+    const value = Number(seconds);
+    const span = Number.isFinite(value) && value > 0 ? value : fallback;
+    return now() + span * 1000;
+  }
+
+  function dropKick(sessionId) {
+    const saved = kickTokens.get(sessionId);
+    if (!saved) return "";
+    kickTokens.delete(sessionId);
+    return saved.accessToken || "";
+  }
+
+  async function forgetKick(sessionId) {
+    const accessToken = dropKick(sessionId);
+    if (!accessToken) return;
+    try {
+      await onKickClear?.(sessionId, accessToken);
+    } catch {
+      // The token is already gone locally.
+    }
+  }
+
+  function rememberKick(sessionId, exchanged, userId, origin) {
+    kickTokens.set(sessionId, {
+      accessToken: exchanged.accessToken,
+      refreshToken: exchanged.refreshToken,
+      accessExpiresAt: expiry(exchanged.expiresIn, 7200),
+      refreshExpiresAt: expiry(exchanged.refreshExpiresIn, 2_592_000),
+      userId,
+      origin,
+    });
+  }
+
+  async function refreshKick(saved) {
+    const creds = credentials(env, "kick");
+    if (!creds || !saved.refreshToken || saved.refreshExpiresAt <= now()) return null;
+    const body = new URLSearchParams({
+      grant_type: "refresh_token",
+      client_id: creds.id,
+      client_secret: creds.secret,
+      refresh_token: saved.refreshToken,
+    });
+    let result;
+    try {
+      result = await fetchJson(fetchImpl, TOKEN.kick, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          Accept: "application/json",
+        },
+        body: body.toString(),
+      });
+    } catch {
+      return null;
+    }
+    const accessToken = result.body?.access_token;
+    if (!result.ok || typeof accessToken !== "string" || accessToken.length < 1 || accessToken.length > 8192) {
+      return null;
+    }
+    const refresh = result.body?.refresh_token;
+    return {
+      accessToken,
+      refreshToken: typeof refresh === "string" && refresh.length <= 8192 ? refresh : saved.refreshToken,
+      accessExpiresAt: expiry(result.body?.expires_in, 7200),
+      refreshExpiresAt: expiry(result.body?.refresh_expires_in, 2_592_000),
+      userId: saved.userId,
+      origin: saved.origin,
+    };
+  }
+
+  function kickAccount(sessionId) {
+    const session = sessionFromId(sessionId);
+    const saved = kickTokens.get(sessionId);
+    if (!session?.accounts?.kick?.channel || !saved?.userId) return null;
+    return {
+      channel: session.accounts.kick.channel,
+      userId: saved.userId,
+      mode: session.accounts.kick.clipMode === "everyone" ? "everyone" : "assigned",
+      assignees: [...session.accounts.kick.assignees],
+      origin: saved.origin,
+    };
+  }
+
+  async function bearerFor(sessionId) {
+    const session = sessionFromId(sessionId);
+    const saved = kickTokens.get(sessionId);
+    if (!session?.accounts?.kick?.channel || !saved?.accessToken) return "";
+    if (saved.accessExpiresAt - now() > 60_000) return saved.accessToken;
+    const next = await refreshKick(saved);
+    if (!next) {
+      await forgetKick(sessionId);
+      return "";
+    }
+    kickTokens.set(sessionId, next);
+    return next.accessToken;
   }
 
   function blankSession(id) {
@@ -298,21 +419,43 @@ export function createAuthService({
 
   async function loadProfile(provider, accessToken, clientId) {
     if (provider === "google") return googleProfile(fetchImpl, accessToken);
-    if (provider === "kick") {
-      const channel = await kickChannel(fetchImpl, accessToken);
-      return channel ? { channel } : null;
-    }
+    if (provider === "kick") return kickChannel(fetchImpl, accessToken);
     const channel = await twitchChannel(fetchImpl, accessToken, clientId);
     return channel ? { channel } : null;
   }
 
-  function rotateGoogle(previous, profile) {
-    if (previous) sessions.delete(previous.id);
+  async function rotateGoogle(previous, profile) {
+    const previousToken = previous ? kickTokens.get(previous.id) : null;
+    if (previous) {
+      kickTokens.delete(previous.id);
+      sessions.delete(previous.id);
+    }
     const next = blankSession(newId());
     const samePerson = previous?.google?.sub && previous.google.sub === profile.sub;
     next.google = { sub: profile.sub, email: profile.email, name: profile.name };
     next.accounts = samePerson ? sanitizeState(previous.accounts) : emptyState();
     sessions.set(next.id, next);
+    const keepKick = Boolean(samePerson && previousToken && next.accounts.kick.channel);
+    if (keepKick) kickTokens.set(next.id, previousToken);
+    if (previousToken) {
+      try {
+        await onKickClear?.(previous.id, previousToken.accessToken);
+      } catch {
+        // The old session is already gone.
+      }
+    }
+    if (keepKick) {
+      try {
+        await onKickReady?.({
+          sessionId: next.id,
+          channel: next.accounts.kick.channel,
+          userId: previousToken.userId,
+          origin: previousToken.origin,
+        });
+      } catch {
+        // The channel stays connected even if the chat subscription fails.
+      }
+    }
     return next;
   }
 
@@ -335,9 +478,9 @@ export function createAuthService({
       return { ok: false, code: "google" };
     }
 
-    let accessToken = null;
+    let exchanged = null;
     try {
-      accessToken = await exchangeCode(fetchImpl, provider, {
+      exchanged = await exchangeCode(fetchImpl, provider, {
         id: creds.id,
         secret: creds.secret,
         code,
@@ -347,32 +490,49 @@ export function createAuthService({
     } catch {
       return { ok: false, code: "exchange" };
     }
-    if (!accessToken) return { ok: false, code: "exchange" };
+    if (!exchanged?.accessToken) return { ok: false, code: "exchange" };
 
     let profile = null;
     try {
-      profile = await loadProfile(provider, accessToken, creds.id);
+      profile = await loadProfile(provider, exchanged.accessToken, creds.id);
     } catch {
       return { ok: false, code: "profile" };
     }
-    if (!profile) return { ok: false, code: "profile" };
+    if (!profile?.channel && provider !== "google") return { ok: false, code: "profile" };
+    if (provider === "google" && !profile?.sub) return { ok: false, code: "profile" };
 
     if (provider === "google") {
-      const next = rotateGoogle(sameBrowser ? session : null, profile);
+      const next = await rotateGoogle(sameBrowser ? session : null, profile);
       return { ok: true, linked: "google", session: next };
     }
 
     const linked = connectAccount(session.accounts, provider, profile.channel);
     if (!linked.ok) return { ok: false, code: "profile" };
     session.accounts = linked.state;
+    if (provider === "kick") {
+      await forgetKick(session.id);
+      rememberKick(session.id, exchanged, profile.userId, origin);
+      try {
+        await onKickReady?.({
+          sessionId: session.id,
+          channel: linked.channel,
+          userId: profile.userId,
+          origin,
+        });
+      } catch {
+        // OAuth still linked the channel. Chat can be subscribed again later.
+      }
+    }
     return { ok: true, linked: provider, session };
   }
 
-  function logout(session) {
-    if (session) sessions.delete(session.id);
+  async function logout(session) {
+    if (!session) return;
+    await forgetKick(session.id);
+    sessions.delete(session.id);
   }
 
-  function mutate(session, body) {
+  async function mutate(session, body) {
     if (!session?.google?.sub) {
       return { ok: false, status: 401, code: "google", message: NEEDS_GOOGLE };
     }
@@ -386,6 +546,7 @@ export function createAuthService({
     }
     if (op === "disconnect") {
       session.accounts = disconnectAccount(session.accounts, platform);
+      if (platform === "kick") await forgetKick(session.id);
       return { ok: true, status: 200, view: publicView(session) };
     }
     if (op === "add") {
@@ -414,11 +575,14 @@ export function createAuthService({
   function close() {
     sessions.clear();
     pending.clear();
+    kickTokens.clear();
   }
 
   return {
     publicView,
     sessionFromId,
+    kickAccount,
+    bearerFor,
     begin,
     finish,
     logout,

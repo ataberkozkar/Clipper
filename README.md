@@ -6,12 +6,14 @@ A person creates an account by signing in with Google, then connects Kick and/or
 
 The streamer chooses who may type `!clip`: specific assigned people, or everyone in chat. A valid command makes one clip of 5 minutes, 2.5 minutes before the command and 2.5 minutes after it. The bot posts a download link on this site's own origin. The file can be downloaded for 30 minutes, then it is deleted.
 
-There is no live chat and no stream recording. The download is a text file. It says that no Kick or Twitch video was captured.
+After Kick OAuth, the server subscribes to `chat.message.sent` with that user's token. Kick delivers those events only to the public webhook URL saved on the Kick app; this server receives them at `{origin}/api/kick/events`. Localhost alone does not receive live chat. A typed channel name does not start the listener. An allowed `!clip` stores a file and the bot posts the same-origin link with `POST /public/v1/chat`. A refused user gets a refusal with no link and no file. The dev server accepts only `localhost` and `127.0.0.1`, which is also the origin stored for that link.
+
+Kick's public API does not supply the previous 2.5 minutes of video. `GET /public/v1/users/livestreams` returns metadata such as title and viewer count. There is no clip, VOD, or playback endpoint. The channel `stream.url` field is an RTMPS ingest address, and this app does not request `streamkey:read`. The download stays a text file. It says that no video was captured, and it says that the past 2.5 minutes were not returned. It is deleted 30 minutes after creation. Twitch chat is still not connected.
 
 The dev server reads OAuth client credentials from the environment. Do not commit them.
 
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
-- `KICK_CLIENT_ID` and `KICK_CLIENT_SECRET`
+- `KICK_CLIENT_ID` and `KICK_CLIENT_SECRET` — scopes `user:read`, `channel:read`, `chat:write`, and `events:subscribe`. The Kick access token stays in server memory and is not sent to the browser.
 - `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET`
 
 When either value for a platform is unset, that platform's button says the login is not configured yet. The server does not invent a token or a channel. Redirect URLs are `{origin}/api/auth/google/callback`, `{origin}/api/auth/kick/callback`, and `{origin}/api/auth/twitch/callback`. Local dev uses port 5173.
