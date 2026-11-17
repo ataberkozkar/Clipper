@@ -174,11 +174,6 @@ function mount(server) {
   const listener = createKickListener({
     bearerFor: (sessionId) => auth.bearerFor(sessionId),
     accountFor: (sessionId) => auth.kickAccount(sessionId),
-    async createClip(input) {
-      const created = await store.create(input);
-      if (created?.ok) created.remove = () => store.remove(created.id);
-      return created;
-    },
   });
   bridge.listener = listener;
   server.middlewares.use(createAuthMiddleware(auth));

@@ -5,12 +5,8 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { LINK_TTL_MS } from "../src/clips.js";
 import { createAuthService } from "./auth.js";
-import { KICK_VIDEO_GAP } from "./kick-capture.js";
 import { createKickListener, createKickMiddleware, isClipCommand, parseKickPublicKey } from "./kick-chat.js";
-import { createClipMiddleware } from "./clip-api.js";
-import { createClipStore } from "./clip-store.js";
 
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const MESSAGE_ID = "01HZ8X9K2M4N6P8Q0R2S4T6V8W";
@@ -289,6 +285,7 @@ test("a refused user gets no file and no link", async () => {
     assert.equal(content.includes("http"), false);
     assert.equal(content.includes("/clips/"), false);
     assert.equal(calls.some((call) => call.url.includes("livestreams")), false);
+    assert.equal(calls.some((call) => call.url.includes("web.kick.com")), false);
     assert.deepEqual(await fs.readdir(directory), []);
   } finally {
     listener.close();
@@ -296,15 +293,13 @@ test("a refused user gets no file and no link", async () => {
   }
 });
 
-test("an allowed !clip posts a same-origin link that expires after 30 minutes", async () => {
+test("an allowed !clip posts Kick's clip link and does not download the stream", async () => {
   const calls = [];
-  let now = 1_700_000_000_000;
+  const now = 1_700_000_000_000;
+  const clipId = "clip_01M7NY93KEKR2FRKCAMJJE8HT5";
+  const videoId = "01a1eb77-7548-7eb2-b09e-8ff7f882ce76";
+  const media = "https://example.invalid/secret.m3u8";
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "clipper-kick-"));
-  const store = createClipStore({
-    directory,
-    now: () => now,
-    createId: () => "abc123abc123abcd",
-  });
   const listener = createKickListener({
     publicKey,
     now: () => now,
@@ -321,11 +316,18 @@ test("an allowed !clip posts a same-origin link that expires after 30 minutes", 
           data: [{ name: "chat.message.sent", version: 1, subscription_id: "01HZ8X9K2M4N6P8Q0R2S4T6V8W", error: "" }],
         });
       }
-      if (target === "https://api.kick.com/public/v1/users/livestreams?user_id=42") {
+      if (target === "https://kick.com/api/v2/channels/ada_kick/info") {
         return jsonResponse(200, {
-          data: [{ broadcaster_user_id: 42, slug: "ada_kick", stream_title: "yayin", viewer_count: 4 }],
-          message: "OK",
+          slug: "ada_kick",
+          playback_url: media,
+          livestream: { is_live: true, vod_id: videoId, session_title: "yayin" },
         });
+      }
+      if (target === "https://web.kick.com/api/v1/clips" && options.method === "POST") {
+        return jsonResponse(200, { data: { id: clipId, source_duration: 600, preview_url: media } });
+      }
+      if (target === `https://web.kick.com/api/v1/clips/${clipId}/finalize` && options.method === "POST") {
+        return jsonResponse(200, { data: { id: clipId, title: "yayin" } });
       }
       if (target.startsWith("https://api.kick.com/public/v1/chat")) {
         return jsonResponse(200, { message: "OK" });
@@ -339,25 +341,17 @@ test("an allowed !clip posts a same-origin link that expires after 30 minutes", 
       assignees: ["mod_efe"],
     }),
     bearerFor: async () => "kick-user-access",
-    createClip: async (input) => {
-      const created = await store.create(input);
-      if (created?.ok) created.remove = () => store.remove(created.id);
-      return created;
-    },
   });
   const server = await listen((req, res, next) => {
-    createKickMiddleware(listener)(req, res, () => {
-      createClipMiddleware(store)(req, res, next);
-    });
+    createKickMiddleware(listener)(req, res, next);
   });
   const port = server.address().port;
-  const origin = `http://127.0.0.1:${port}`;
   try {
     const started = await listener.start({
       sessionId: "s1",
       channel: "ada_kick",
       userId: "42",
-      origin,
+      origin: `http://127.0.0.1:${port}`,
     });
     assert.equal(started.started, true);
     const subscribe = calls.find((call) => call.url.includes("/events/subscriptions"));
@@ -384,29 +378,15 @@ test("an allowed !clip posts a same-origin link that expires after 30 minutes", 
     const content = JSON.parse(chat.body).content;
     assert.equal(JSON.parse(chat.body).type, "bot");
     assert.equal(chat.authorization, "Bearer kick-user-access");
-    const link = content.slice(content.indexOf("http"));
-    const url = new URL(link);
-    assert.equal(url.origin, origin);
-    assert.equal(url.pathname, "/clips/abc123abc123abcd");
-    assert.equal(link.includes("evil.example"), false);
-    assert.match(content, /Kick videosu yok, dosya metindir/);
-    assert.match(content, /30 dakika/);
-
-    const download = await request(port, "GET", url.pathname);
-    assert.equal(download.status, 200);
-    assert.match(download.type, /text\/plain/);
-    assert.equal(download.text.startsWith("Clipper klip"), true);
-    assert.match(download.text, /Gerçek bir yayın kaydı yok/);
-    assert.match(download.text, /Bu dosya bir kayıt değildir/);
-    assert.equal(download.text.includes(KICK_VIDEO_GAP) || download.text.includes("kayıt değildir"), true);
-    const createdAt = Date.parse(download.text.match(/Oluşturulma: (.+)/)[1]);
-    const expiresAt = Date.parse(download.text.match(/Silinme: (.+)/)[1]);
-    assert.equal(expiresAt - createdAt, LINK_TTL_MS);
-    assert.equal(LINK_TTL_MS, 30 * 60 * 1000);
-    const meta = JSON.parse(await fs.readFile(path.join(directory, "abc123abc123abcd.json"), "utf8"));
-    assert.equal(meta.video, false);
-    assert.equal(meta.expiresAt - meta.createdAt, 30 * 60 * 1000);
-    assert.equal(meta.filename.endsWith(".txt"), true);
+    assert.equal(content.includes(`https://kick.com/ada_kick/clips/${clipId}`), true);
+    assert.equal(content.includes("evil.example"), false);
+    assert.equal(content.includes("127.0.0.1"), false);
+    assert.match(content, /180 saniye/);
+    const finalize = calls.find((call) => call.url.endsWith("/finalize"));
+    assert.deepEqual(JSON.parse(finalize.body), { title: "yayin", trim_duration: 180, trim_start: 420 });
+    assert.equal(finalize.body.includes("300"), false);
+    assert.equal(calls.some((call) => call.url.includes("m3u8") || call.url.includes("playback")), false);
+    assert.deepEqual(await fs.readdir(directory), []);
 
     const unsigned = await request(port, "POST", "/api/kick/events", {
       body: eventBody({ user: "mod_efe" }),
@@ -420,14 +400,8 @@ test("an allowed !clip posts a same-origin link that expires after 30 minutes", 
     });
     assert.equal(unsigned.status, 401);
     assert.equal(calls.filter((call) => call.url.startsWith("https://api.kick.com/public/v1/chat")).length, 1);
-
-    now += LINK_TTL_MS;
-    const expired = await request(port, "GET", url.pathname);
-    assert.equal(expired.status, 404);
-    await assert.rejects(fs.stat(path.join(directory, "abc123abc123abcd.txt")));
   } finally {
     listener.close();
-    store.close();
     await new Promise((resolve) => server.close(resolve));
     await fs.rm(directory, { recursive: true, force: true });
   }

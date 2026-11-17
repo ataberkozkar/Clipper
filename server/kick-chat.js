@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { normalizeName } from "../src/accounts.js";
 import { decideClip } from "../src/clips.js";
 import { sameSiteOrigin } from "./auth-http.js";
-import { captureKickClip } from "./kick-capture.js";
+import { createKickClip } from "./kick-clip.js";
 
 const SUBSCRIPTIONS = "https://api.kick.com/public/v1/events/subscriptions";
 const CHAT = "https://api.kick.com/public/v1/chat";
@@ -15,8 +15,11 @@ const SEEN_LIMIT = 2_000;
 const KEY_TTL_MS = 60 * 60 * 1000;
 
 const DENIED_TEXT = "Bu sohbette !clip yalnızca atanan kişilerde.";
-const READY_TEXT =
-  "Dosya hazır. Pencere: 2,5 dakika önce, 2,5 dakika sonra. Kick videosu yok, dosya metindir. Bu sitede 30 dakika: ";
+const READY_TEXT = "Kick klip hazır. En uzun süre 180 saniye: ";
+const OFFLINE_TEXT = "Kanal yayında değil, klip yok.";
+const RATE_TEXT = "Kick klip sınırı. Biraz sonra tekrar dene.";
+const FAIL_TEXT = "Kick klip oluşturamadı.";
+const READY_LIMIT = 100;
 
 export function isClipCommand(content) {
   if (typeof content !== "string") return false;
@@ -82,20 +85,11 @@ async function requestJson(fetchImpl, url, options) {
   return { ok: Boolean(response.ok), status: response.status, body };
 }
 
-function clipUrl(origin, id) {
-  if (!/^[a-f0-9]{16,64}$/.test(id)) return "";
-  const base = sameSiteOrigin(origin);
-  if (!base) return "";
-  const url = new URL(`/clips/${id}`, base);
-  if (url.origin !== base) return "";
-  return url.href;
-}
-
 /**
- * Listens to Kick chat for one OAuth-connected channel and posts the
- * same-origin clip link back. A typed channel name never starts it.
- * Webhook signatures use Kick's public key. The download stays a text file:
- * Kick's livestream API does not return the previous 2.5 minutes of video.
+ * Listens to Kick chat for one OAuth-connected channel and posts Kick's own
+ * clip link back. A typed channel name never starts it. Webhook signatures
+ * use Kick's public key. The clip is created by Kick; this server does not
+ * record or download the stream.
  */
 export function createKickListener({
   fetchImpl = globalThis.fetch,
@@ -103,11 +97,11 @@ export function createKickListener({
   publicKey = null,
   bearerFor,
   accountFor,
-  createClip,
-  capture = captureKickClip,
+  clip = createKickClip,
 } = {}) {
   const bySession = new Map();
   const seen = new Map();
+  const ready = new Map();
   const inflight = new Set();
   let cachedKey = null;
   let pendingKey = null;
@@ -118,6 +112,16 @@ export function createKickListener({
     while (seen.size > SEEN_LIMIT) {
       const oldest = seen.keys().next().value;
       seen.delete(oldest);
+      ready.delete(oldest);
+    }
+  }
+
+  function hold(id, content) {
+    if (ready.has(id)) ready.delete(id);
+    ready.set(id, content);
+    while (ready.size > READY_LIMIT) {
+      const oldest = ready.keys().next().value;
+      ready.delete(oldest);
     }
   }
 
@@ -263,7 +267,7 @@ export function createKickListener({
     if (seen.has(messageId) || inflight.has(messageId)) return { status: 204 };
     inflight.add(messageId);
     try {
-      const outcome = await dispatch(rawBody);
+      const outcome = await dispatch(rawBody, messageId);
       if (outcome.remember) remember(messageId);
       return { status: outcome.status };
     } finally {
@@ -271,7 +275,13 @@ export function createKickListener({
     }
   }
 
-  async function dispatch(rawBody) {
+  function failureText(code) {
+    if (code === "offline") return OFFLINE_TEXT;
+    if (code === "rate") return RATE_TEXT;
+    return FAIL_TEXT;
+  }
+
+  async function dispatch(rawBody, messageId) {
     let payload;
     try {
       payload = JSON.parse(rawBody.toString("utf8"));
@@ -305,29 +315,27 @@ export function createKickListener({
       return { status: 204, remember: true };
     }
     if (!token) return { status: 502, remember: false };
-    const taken = await capture({
-      fetchImpl,
-      accessToken: token,
-      broadcasterUserId: account.userId,
-    });
-    const created = await createClip({
-      platform: "kick",
-      channel: account.channel,
-      user: decision.user,
-      mode: account.mode,
-      assignees: account.assignees,
-      capture: taken,
-    });
-    if (!created?.ok) return { status: 204, remember: true };
-    const url = clipUrl(row.origin, created.id);
-    if (!url) {
-      if (typeof created.remove === "function") await created.remove();
+    const held = ready.get(messageId);
+    if (held) {
+      const posted = await postChat(token, held).catch(() => false);
+      if (!posted) return { status: 502, remember: false };
+      ready.delete(messageId);
       return { status: 204, remember: true };
     }
-    const content = `${READY_TEXT}${url}`;
+    const created = await clip({
+      fetchImpl,
+      accessToken: token,
+      channel: account.channel,
+    });
+    if (!created?.ok || typeof created.url !== "string" || !created.url.startsWith("https://kick.com/")) {
+      const posted = await postChat(token, failureText(created?.code)).catch(() => false);
+      if (!posted) return { status: 502, remember: false };
+      return { status: 204, remember: true };
+    }
+    const content = `${READY_TEXT}${created.url}`;
     const posted = await postChat(token, content).catch(() => false);
     if (!posted) {
-      if (typeof created.remove === "function") await created.remove();
+      hold(messageId, content);
       return { status: 502, remember: false };
     }
     return { status: 204, remember: true };
@@ -336,6 +344,7 @@ export function createKickListener({
   function close() {
     bySession.clear();
     seen.clear();
+    ready.clear();
     inflight.clear();
     cachedKey = null;
   }
