@@ -6,6 +6,8 @@ The streamer chooses who may type `!clip`: specific assigned people, or everyone
 
 There is no Kick or Twitch OAuth app and no live chat. Connecting a channel stores the name in the browser only. The demo control sends `!clip` as a chosen user. The Vite dev and preview servers store the clip file and serve it from `/clips/<id>`.
 
+GitHub Actions publishes the static site from `cursor/clip-link-behavior-7556` to GitHub Pages. Connect and assign stay in the browser. When that host has no clip server, a service worker keeps the download on the same origin for 30 minutes in the browser that created it. Opening the link on another device does not find the file. `npm run dev` still uses the Node server.
+
 ## Develop
 
 ```bash

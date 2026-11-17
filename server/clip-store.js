@@ -2,38 +2,11 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { CLIP_BEFORE_MS, CLIP_AFTER_MS, decideClip, LINK_TTL_MS } from "../src/clips.js";
+import { renderClipFile } from "../src/clip-file.js";
+
+export { renderClipFile };
 
 const ID_PATTERN = /^[a-f0-9]{16,64}$/;
-
-function lifetimeSentence(ttlMs) {
-  if (ttlMs === LINK_TTL_MS) return "30 dakika";
-  return `${ttlMs} ms`;
-}
-
-function platformLabel(platform) {
-  if (platform === "twitch") return "Twitch";
-  if (platform === "kick") return "Kick";
-  return platform;
-}
-
-export function renderClipFile(record) {
-  return [
-    "Clipper klip",
-    "Bu dosya bu sitenin kendi adresinde durur.",
-    "Gerçek bir yayın kaydı yok. Kick veya Twitch videosu çekilmedi.",
-    "",
-    `Platform: ${platformLabel(record.platform)}`,
-    `Kanal: ${record.channel}`,
-    `İsteyen: ${record.user}`,
-    "Pencere: komuttan 2,5 dakika önce, 2,5 dakika sonra",
-    "Toplam: 5 dakika",
-    `Oluşturulma: ${new Date(record.createdAt).toISOString()}`,
-    `İndirme süresi: ${lifetimeSentence(record.ttlMs)}`,
-    `Silinme: ${new Date(record.expiresAt).toISOString()}`,
-    "Süre dolunca dosya silinir ve bağlantı çalışmaz.",
-    "",
-  ].join("\n");
-}
 
 /**
  * Stores clip files on disk and deletes each one `ttlMs` after creation.

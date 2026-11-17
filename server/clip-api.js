@@ -3,7 +3,14 @@ import { fileURLToPath } from "node:url";
 import { createClipStore } from "./clip-store.js";
 import { LINK_TTL_MS } from "../src/clips.js";
 
-const CLIP_PATH = /^\/clips\/([a-f0-9]{16,64})$/;
+const CLIP_PATH = /\/clips\/([a-f0-9]{16,64})$/;
+
+function apiPrefix(pathname) {
+  if (pathname === "/api/clips") return "/";
+  if (!pathname.endsWith("/api/clips")) return null;
+  const prefix = pathname.slice(0, -"api/clips".length);
+  return prefix.endsWith("/") ? prefix : null;
+}
 const BODY_LIMIT = 8 * 1024;
 
 function sendJson(res, status, payload) {
@@ -60,7 +67,8 @@ export function createClipMiddleware(store) {
 async function handle(store, req, res, next) {
   const url = new URL(req.url ?? "/", "http://127.0.0.1");
 
-  if (req.method === "POST" && url.pathname === "/api/clips") {
+  const prefix = req.method === "POST" ? apiPrefix(url.pathname) : null;
+  if (prefix) {
     let input;
     try {
       input = await readBody(req);
@@ -96,7 +104,7 @@ async function handle(store, req, res, next) {
 
     sendJson(res, 201, {
       ok: true,
-      url: created.url,
+      url: `${prefix}clips/${created.id}`,
       filename: created.filename,
       expiresAt: new Date(created.expiresAt).toISOString(),
     });

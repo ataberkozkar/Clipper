@@ -86,7 +86,8 @@ export function setupClipDemo({ form, log, getAccount }) {
     busy = true;
     if (submit) submit.disabled = true;
     try {
-      const response = await fetch("/api/clips", {
+      await ensureStaticClips();
+      const response = await fetch(clipApiUrl(), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -121,7 +122,7 @@ export function setupClipDemo({ form, log, getAccount }) {
         return;
       }
 
-      const absolute = new URL(urlValue, window.location.origin);
+      const absolute = new URL(withSiteBase(urlValue), window.location.origin);
       if (absolute.origin !== window.location.origin) {
         const reply = row("who-bot", "Clipper", `${label}: Bağlantı bu sitenin adresi değil.`);
         reply.dataset.demoReply = "origin";
@@ -157,4 +158,37 @@ export function setupClipDemo({ form, log, getAccount }) {
       if (submit) submit.disabled = false;
     }
   });
+}
+
+function clipApiUrl() {
+  return new URL("api/clips", window.location.origin + import.meta.env.BASE_URL).href;
+}
+
+function withSiteBase(urlValue) {
+  const base = import.meta.env.BASE_URL || "/";
+  if (base !== "/" && urlValue.startsWith("/") && !urlValue.startsWith(base)) {
+    return `${base.replace(/\/$/, "")}${urlValue}`;
+  }
+  return urlValue;
+}
+
+async function ensureStaticClips() {
+  if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
+  try {
+    const base = import.meta.env.BASE_URL || "/";
+    await navigator.serviceWorker.register(`${base}clip-sw.js`, {
+      type: "module",
+      scope: base,
+    });
+    if (navigator.serviceWorker.controller) return;
+    await new Promise((resolve) => {
+      const timer = window.setTimeout(resolve, 4000);
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        window.clearTimeout(timer);
+        resolve();
+      }, { once: true });
+    });
+  } catch {
+    // The dev server still answers /api/clips when the worker cannot install.
+  }
 }

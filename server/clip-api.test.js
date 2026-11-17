@@ -113,6 +113,19 @@ test("the same-origin URL serves the file, then 404s after the test clock expire
     assert.equal(outsider.status, 201);
     assert.match(outsider.json.url, /^\/clips\/[a-f0-9]{16,64}$/);
 
+    const prefixed = await request(port, "POST", "/Clipper/api/clips", {
+      platform: "kick",
+      channel: "yayin_kick",
+      user: "mod_efe",
+      mode: "assigned",
+      assignees: ["mod_efe"],
+    });
+    assert.equal(prefixed.status, 201);
+    assert.equal(prefixed.json.url, "/Clipper/clips/abc123abc123ab03");
+    const prefixedFile = await request(port, "GET", prefixed.json.url);
+    assert.equal(prefixedFile.status, 200);
+    assert.match(prefixedFile.text, /İsteyen: mod_efe/);
+
     now += 1_000;
     const expired = await request(port, "GET", created.json.url);
     assert.equal(expired.status, 404);
