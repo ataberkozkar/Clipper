@@ -11,6 +11,7 @@ import {
   normalizeName,
   removeAssignee,
   saveAccounts,
+  setClipMode,
 } from "./accounts.js";
 import { createDevOAuthProvider } from "./dev-oauth.js";
 
@@ -62,11 +63,35 @@ test("connect, assign, remove, and disconnect", () => {
 test("reconnecting the same channel keeps assignees; a new channel clears them", () => {
   let state = connectAccount(emptyState(), "twitch", "yayin").state;
   state = addAssignee(state, "twitch", "nisa").state;
+  state = setClipMode(state, "twitch", "everyone").state;
   state = connectAccount(state, "twitch", "@Yayin").state;
   assert.deepEqual(state.twitch.assignees, ["nisa"]);
+  assert.equal(state.twitch.clipMode, "everyone");
   state = connectAccount(state, "twitch", "baska").state;
   assert.equal(state.twitch.channel, "baska");
   assert.deepEqual(state.twitch.assignees, []);
+  assert.equal(state.twitch.clipMode, "assigned");
+});
+
+test("clip mode is specific people or everyone, and the assignee list stays", () => {
+  let state = emptyState();
+  assert.equal(state.kick.clipMode, "assigned");
+  assert.equal(setClipMode(state, "kick", "everyone").code, "disconnected");
+
+  state = connectAccount(state, "kick", "kanal").state;
+  state = addAssignee(state, "kick", "efe").state;
+  state = setClipMode(state, "kick", "everyone").state;
+  assert.equal(state.kick.clipMode, "everyone");
+  assert.deepEqual(state.kick.assignees, ["efe"]);
+  assert.equal(setClipMode(state, "kick", "bus").code, "mode");
+
+  state = setClipMode(state, "kick", "assigned").state;
+  assert.equal(state.kick.clipMode, "assigned");
+  assert.deepEqual(state.kick.assignees, ["efe"]);
+
+  state = disconnectAccount(state, "kick");
+  assert.equal(state.kick.clipMode, "assigned");
+  assert.deepEqual(state.kick.assignees, []);
 });
 
 test("assignee list stops at the cap", () => {
@@ -89,6 +114,7 @@ test("localStorage round-trip keeps both platforms and drops corrupt rows", () =
   const loaded = loadAccounts(storage);
   assert.equal(loaded.kick.channel, "kick_kanal");
   assert.deepEqual(loaded.kick.assignees, ["efe"]);
+  assert.equal(loaded.kick.clipMode, "assigned");
   assert.equal(loaded.twitch.channel, "twitch_kanal");
   assert.deepEqual(loaded.twitch.assignees, ["ada"]);
 
@@ -98,15 +124,17 @@ test("localStorage round-trip keeps both platforms and drops corrupt rows", () =
   storage.setItem(
     "clipper.accounts.v1",
     JSON.stringify({
-      kick: { channel: "ok_kanal", assignees: ["Efe", "efe", "kötü ad", ""] },
-      twitch: { channel: "no spaces", assignees: ["ada"] },
+      kick: { channel: "ok_kanal", assignees: ["Efe", "efe", "kötü ad", ""], clipMode: "everyone" },
+      twitch: { channel: "no spaces", assignees: ["ada"], clipMode: "nope" },
     }),
   );
   const sanitized = loadAccounts(storage);
   assert.equal(sanitized.kick.channel, "ok_kanal");
   assert.deepEqual(sanitized.kick.assignees, ["efe"]);
+  assert.equal(sanitized.kick.clipMode, "everyone");
   assert.equal(sanitized.twitch.channel, null);
   assert.deepEqual(sanitized.twitch.assignees, []);
+  assert.equal(sanitized.twitch.clipMode, "assigned");
 });
 
 test("dev stand-in ignores an OAuth query string", async () => {
