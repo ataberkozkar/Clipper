@@ -4,6 +4,7 @@ import { emptyState } from "../src/accounts.js";
 import { LINK_TTL_MS } from "../src/clips.js";
 import { createAuthMiddleware, createSiteAuth, readCookie, SESSION_COOKIE } from "./auth-http.js";
 import { createClipStore } from "./clip-store.js";
+import { createKickListener, createKickMiddleware } from "./kick-chat.js";
 
 const CLIP_PATH = /\/clips\/([a-f0-9]{16,64})$/;
 
@@ -154,15 +155,34 @@ function siteStore() {
   return shared;
 }
 
-function siteAuth() {
-  if (!sharedAuth) sharedAuth = createSiteAuth();
+function siteAuth(options) {
+  if (!sharedAuth) sharedAuth = createSiteAuth(options);
   return sharedAuth;
 }
 
 function mount(server) {
   const store = siteStore();
-  const auth = siteAuth();
+  const bridge = {};
+  const auth = siteAuth({
+    async onKickReady(info) {
+      await bridge.listener?.start(info);
+    },
+    async onKickClear(sessionId, accessToken) {
+      await bridge.listener?.stop(sessionId, accessToken);
+    },
+  });
+  const listener = createKickListener({
+    bearerFor: (sessionId) => auth.bearerFor(sessionId),
+    accountFor: (sessionId) => auth.kickAccount(sessionId),
+    async createClip(input) {
+      const created = await store.create(input);
+      if (created?.ok) created.remove = () => store.remove(created.id);
+      return created;
+    },
+  });
+  bridge.listener = listener;
   server.middlewares.use(createAuthMiddleware(auth));
+  server.middlewares.use(createKickMiddleware(listener));
   server.middlewares.use(createClipMiddleware(store, {
     accountFor(req) {
       const session = auth.sessionFromId(readCookie(req.headers.cookie, SESSION_COOKIE));
@@ -171,6 +191,7 @@ function mount(server) {
   }));
   server.httpServer?.once("close", () => {
     store.close();
+    listener.close();
     auth.close();
     shared = null;
     sharedAuth = null;

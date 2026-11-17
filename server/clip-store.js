@@ -8,6 +8,11 @@ export { renderClipFile };
 
 const ID_PATTERN = /^[a-f0-9]{16,64}$/;
 
+function cleanGap(value) {
+  if (typeof value !== "string") return "";
+  return value.replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, 400);
+}
+
 /**
  * Stores clip files on disk and deletes each one `ttlMs` after creation.
  * The site passes no ttl, so the product lifetime stays {@link LINK_TTL_MS}.
@@ -110,6 +115,8 @@ export function createClipStore({
       ttlMs,
       beforeMs: CLIP_BEFORE_MS,
       afterMs: CLIP_AFTER_MS,
+      video: false,
+      videoGap: cleanGap(input?.capture?.videoGap),
       filename: `clipper-${id}.txt`,
     };
     const body = renderClipFile(record);

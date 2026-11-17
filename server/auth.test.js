@@ -267,7 +267,7 @@ test("oauth links the profile channel and ignores a typed name", async () => {
     const kickUrl = new URL(kickStart.location);
     assert.equal(kickUrl.origin, "https://id.kick.com");
     assert.equal(kickUrl.searchParams.get("client_id"), "kick-client");
-    assert.equal(kickUrl.searchParams.get("scope"), "user:read channel:read");
+    assert.equal(kickUrl.searchParams.get("scope"), "user:read channel:read chat:write events:subscribe");
     assert.equal(kickStart.location.includes("kick-secret-value"), false);
 
     const kickBack = await request(
