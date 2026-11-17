@@ -3,11 +3,13 @@ import {
   applyProviderCallback,
   connectAccount,
   disconnectAccount,
+  emptyState,
   loadAccounts,
   normalizeName,
   PLATFORM_LABELS,
   removeAssignee,
   saveAccounts,
+  setClipMode,
 } from "./accounts.js";
 import { createDevOAuthProvider } from "./dev-oauth.js";
 
@@ -193,7 +195,7 @@ export function setupAccountLinking({
   storage: givenStorage,
   createProvider = (requestChannel) => createDevOAuthProvider(requestChannel),
 }) {
-  if (!section || !dialog) return;
+  if (!section || !dialog) return { getState: () => emptyState() };
 
   const prompts = createDialogController(dialog);
   const provider = createProvider((platform) => prompts.requestChannel(platform));
@@ -247,6 +249,19 @@ export function setupAccountLinking({
       card.querySelector("[data-connect]").hidden = connected;
       card.querySelector("[data-disconnect]").hidden = !connected;
       card.querySelector("[data-assignee-form]").hidden = !connected;
+
+      const mode = account.clipMode === "everyone" ? "everyone" : "assigned";
+      if (connected) card.dataset.clipMode = mode;
+      else delete card.dataset.clipMode;
+      const modeChoice = card.querySelector("[data-mode-choice]");
+      if (modeChoice) modeChoice.hidden = !connected;
+      for (const input of card.querySelectorAll("[data-clip-mode]")) {
+        input.checked = input.value === mode;
+      }
+      const editor = card.querySelector("[data-assignee-editor]");
+      if (editor) editor.hidden = !connected || mode !== "assigned";
+      const everyoneNote = card.querySelector("[data-everyone-note]");
+      if (everyoneNote) everyoneNote.hidden = !connected || mode !== "everyone";
 
       card.querySelector("[data-list]").replaceChildren(
         ...account.assignees.map((name) => assigneeItem(name)),
@@ -338,6 +353,24 @@ export function setupAccountLinking({
     else cards[platform].querySelector("[data-assignee-input]")?.focus();
   }
 
+  section.addEventListener("change", (event) => {
+    const input = event.target.closest?.("[data-clip-mode]");
+    if (!input || !section.contains(input)) return;
+    const platform = input.closest("[data-platform]")?.dataset.platform;
+    if (!platform) return;
+    const result = setClipMode(state, platform, input.value);
+    if (!result.ok) {
+      showError(platform, result.message);
+      render();
+      return;
+    }
+    state = result.state;
+    cardErrors[platform] = "";
+    persist();
+    const modeLabel = result.mode === "everyone" ? "sohbetteki herkes" : "belirli kişiler";
+    announce(`${PLATFORM_LABELS[platform]} için !clip: ${modeLabel}.`);
+  });
+
   section.addEventListener("click", (event) => {
     const connect = event.target.closest("[data-connect]");
     if (connect && section.contains(connect)) {
@@ -375,4 +408,10 @@ export function setupAccountLinking({
   if (callback.applied) {
     announce(`${PLATFORM_LABELS[callback.platform]} bağlandı. Kanal: ${callback.channel}.`);
   }
+
+  return {
+    getState() {
+      return state;
+    },
+  };
 }

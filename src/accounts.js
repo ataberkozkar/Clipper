@@ -9,6 +9,10 @@ export const STORAGE_KEY = "clipper.accounts.v1";
 
 export const MAX_ASSIGNEES = 30;
 
+export const CLIP_MODES = ["assigned", "everyone"];
+
+export const DEFAULT_CLIP_MODE = "assigned";
+
 export const NAME_RULE = "2–25 karakter; harf, rakam veya alt çizgi.";
 
 const NAME_PATTERN = /^[a-z0-9_]{2,25}$/;
@@ -20,6 +24,7 @@ const MESSAGES = {
   disconnected: "Önce kanalı bağla.",
   limit: "En fazla 30 kişi eklenebilir.",
   platform: "Platform yok.",
+  mode: "Bu seçenek yok.",
 };
 
 function foldAscii(value) {
@@ -34,10 +39,26 @@ export function normalizeName(raw) {
   return { ok: true, value };
 }
 
+function blankAccount() {
+  return { channel: null, assignees: [], clipMode: DEFAULT_CLIP_MODE };
+}
+
+function clipModeOf(account) {
+  return account?.clipMode === "everyone" ? "everyone" : DEFAULT_CLIP_MODE;
+}
+
+function shapeAccount(account) {
+  return {
+    channel: account?.channel ?? null,
+    assignees: [...(account?.assignees ?? [])],
+    clipMode: clipModeOf(account),
+  };
+}
+
 export function emptyState() {
   return {
-    kick: { channel: null, assignees: [] },
-    twitch: { channel: null, assignees: [] },
+    kick: blankAccount(),
+    twitch: blankAccount(),
   };
 }
 
@@ -62,7 +83,8 @@ export function sanitizeState(input) {
       }
     }
 
-    next[platform] = { channel: channel.value, assignees };
+    const clipMode = CLIP_MODES.includes(row.clipMode) ? row.clipMode : DEFAULT_CLIP_MODE;
+    next[platform] = { channel: channel.value, assignees, clipMode };
   }
 
   return next;
@@ -91,17 +113,18 @@ export function connectAccount(state, platform, channel) {
   const parsed = normalizeName(channel);
   if (!parsed.ok) return fail(state, parsed.code);
 
-  const previous = state[platform] ?? { channel: null, assignees: [] };
+  const previous = state[platform] ?? blankAccount();
   const sameChannel = previous.channel === parsed.value;
   return {
     ok: true,
     channel: parsed.value,
     state: {
       ...state,
-      [platform]: {
+      [platform]: shapeAccount({
         channel: parsed.value,
-        assignees: sameChannel ? [...(previous.assignees ?? [])] : [],
-      },
+        assignees: sameChannel ? previous.assignees : [],
+        clipMode: sameChannel ? previous.clipMode : DEFAULT_CLIP_MODE,
+      }),
     },
   };
 }
@@ -110,7 +133,7 @@ export function disconnectAccount(state, platform) {
   if (!PLATFORMS.includes(platform)) return state;
   return {
     ...state,
-    [platform]: { channel: null, assignees: [] },
+    [platform]: blankAccount(),
   };
 }
 
@@ -129,10 +152,11 @@ export function addAssignee(state, platform, name) {
     name: parsed.value,
     state: {
       ...state,
-      [platform]: {
+      [platform]: shapeAccount({
         channel: account.channel,
         assignees: [...account.assignees, parsed.value],
-      },
+        clipMode: account.clipMode,
+      }),
     },
   };
 }
@@ -144,9 +168,29 @@ export function removeAssignee(state, platform, name) {
   if (!parsed.ok) return state;
   return {
     ...state,
-    [platform]: {
+    [platform]: shapeAccount({
       channel: account.channel,
       assignees: account.assignees.filter((item) => item !== parsed.value),
+      clipMode: account.clipMode,
+    }),
+  };
+}
+
+export function setClipMode(state, platform, mode) {
+  if (!PLATFORMS.includes(platform)) return fail(state, "platform");
+  const account = state[platform];
+  if (!account?.channel) return fail(state, "disconnected");
+  if (!CLIP_MODES.includes(mode)) return fail(state, "mode");
+  return {
+    ok: true,
+    mode,
+    state: {
+      ...state,
+      [platform]: shapeAccount({
+        channel: account.channel,
+        assignees: account.assignees,
+        clipMode: mode,
+      }),
     },
   };
 }

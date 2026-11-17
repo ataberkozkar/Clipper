@@ -1,12 +1,13 @@
-import { createDevOAuthProvider } from "./dev-oauth.js";
 import { setupAccountLinking } from "./account-ui.js";
+import { setupClipDemo } from "./clip-ui.js";
+import { createDevOAuthProvider } from "./dev-oauth.js";
 
 const zoneCopy = {
   before:
-    "Komuttan önceki beş dakika klipte kalır. Hazırlık, sessizlik ve patlamadan hemen önceki görüntü silinmez.",
-  now: "Pencerenin ortası, moderatörün !clip yazdığı andır. Klip bu ana göre hizalanır.",
+    "Komuttan önceki 2,5 dakika klipte kalır. Hazırlık, sessizlik ve patlamadan hemen önceki görüntü silinmez.",
+  now: "Pencerenin ortası, !clip yazıldığı andır. Klip bu ana göre hizalanır: 2,5 dakika geriye, 2,5 dakika ileriye.",
   after:
-    "Komuttan sonraki beş dakika da içeri girer. Tepki, sohbetin yükselmesi ve yayıncının dönüşü klipte kalır.",
+    "Komuttan sonraki 2,5 dakika da içeri girer. Tepki, sohbetin yükselmesi ve yayıncının dönüşü klipte kalır.",
 };
 
 function wireRadioGroup(group, onChange) {
@@ -120,9 +121,17 @@ document.addEventListener("scroll", onScroll, { passive: true });
 
 // Local stand-in until a real Kick/Twitch callback can replace this provider.
 // authorize() may redirect; completeCallback() should return { platform, channel }.
-setupAccountLinking({
+const linking = setupAccountLinking({
   section: document.querySelector("#hesaplar"),
   dialog: document.querySelector("#link-dialog"),
   live: document.querySelector("#account-live"),
   createProvider: (requestChannel) => createDevOAuthProvider(requestChannel),
+});
+
+setupClipDemo({
+  form: document.querySelector("#clip-demo"),
+  log: document.querySelector("[data-demo-log]"),
+  getAccount(platform) {
+    return linking.getState()[platform];
+  },
 });

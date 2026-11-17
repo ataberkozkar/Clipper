@@ -2,13 +2,16 @@
 
 Turkish landing page for Clipper, a live-stream clipping bot for Kick, Twitch, and YouTube.
 
-A moderator types `!clip` in chat. The page explains the cut: from 5 minutes before the command to 5 minutes after it, exported for YouTube Shorts, TikTok, or a regular YouTube video.
+The streamer chooses who may type `!clip`: specific assigned people, or everyone in chat. A valid command makes one clip of 5 minutes, 2.5 minutes before the command and 2.5 minutes after it. The bot posts a download link on this site's own origin. The file can be downloaded for 30 minutes, then it is deleted.
+
+There is no Kick or Twitch OAuth app and no live chat. Connecting a channel stores the name in the browser only. The demo control sends `!clip` as a chosen user. The Vite dev and preview servers store the clip file and serve it from `/clips/<id>`.
 
 ## Develop
 
 ```bash
 npm install
 npm run dev
+npm test
 ```
 
 ## Build
