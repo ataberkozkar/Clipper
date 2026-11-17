@@ -1,6 +1,5 @@
 import { setupAccountLinking } from "./account-ui.js";
 import { setupClipDemo } from "./clip-ui.js";
-import { createDevOAuthProvider } from "./dev-oauth.js";
 
 const zoneCopy = {
   before:
@@ -119,13 +118,10 @@ function onScroll() {
 onScroll();
 document.addEventListener("scroll", onScroll, { passive: true });
 
-// Local stand-in until a real Kick/Twitch callback can replace this provider.
-// authorize() may redirect; completeCallback() should return { platform, channel }.
 const linking = setupAccountLinking({
   section: document.querySelector("#hesaplar"),
   dialog: document.querySelector("#link-dialog"),
   live: document.querySelector("#account-live"),
-  createProvider: (requestChannel) => createDevOAuthProvider(requestChannel),
 });
 
 setupClipDemo({

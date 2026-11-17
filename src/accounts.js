@@ -108,6 +108,10 @@ function fail(state, code) {
   return { ok: false, code, message: MESSAGES[code], state };
 }
 
+/**
+ * Records a channel that was already taken from a verified OAuth profile.
+ * Callers must not pass a name typed into the page.
+ */
 export function connectAccount(state, platform, channel) {
   if (!PLATFORMS.includes(platform)) return fail(state, "platform");
   const parsed = normalizeName(channel);
@@ -195,26 +199,3 @@ export function setClipMode(state, platform, mode) {
   };
 }
 
-/**
- * Applies a provider callback to account state.
- * The provider must already have verified the OAuth visit. This function
- * only accepts a platform id and a channel name — never a token.
- */
-export function applyProviderCallback(state, provider, params) {
-  let result = null;
-  try {
-    result = provider.completeCallback(params);
-  } catch {
-    return { state, applied: false };
-  }
-
-  if (!result || typeof result !== "object") return { state, applied: false };
-  const connected = connectAccount(state, result.platform, result.channel);
-  if (!connected.ok) return { state, applied: false };
-  return {
-    state: connected.state,
-    applied: true,
-    platform: result.platform,
-    channel: connected.channel,
-  };
-}

@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   addAssignee,
-  applyProviderCallback,
   connectAccount,
   disconnectAccount,
   emptyState,
@@ -13,7 +12,6 @@ import {
   saveAccounts,
   setClipMode,
 } from "./accounts.js";
-import { createDevOAuthProvider } from "./dev-oauth.js";
 
 function memoryStorage() {
   const bag = new Map();
@@ -135,48 +133,4 @@ test("localStorage round-trip keeps both platforms and drops corrupt rows", () =
   assert.equal(sanitized.twitch.channel, null);
   assert.deepEqual(sanitized.twitch.assignees, []);
   assert.equal(sanitized.twitch.clipMode, "assigned");
-});
-
-test("dev stand-in ignores an OAuth query string", async () => {
-  let asked = null;
-  const provider = createDevOAuthProvider(async (platform) => {
-    asked = platform;
-    return platform === "kick" ? "  kanal  " : null;
-  });
-  const params = new URLSearchParams("oauth_platform=kick&oauth_channel=evil&code=secret&state=abc");
-  const applied = applyProviderCallback(emptyState(), provider, params);
-  assert.equal(applied.applied, false);
-  assert.equal(applied.state.kick.channel, null);
-
-  const authorized = await provider.authorize("kick");
-  assert.equal(asked, "kick");
-  assert.deepEqual(authorized, { channel: "kanal" });
-  assert.equal(await provider.authorize("twitch"), null);
-});
-
-test("a future callback provider can connect without tokens", () => {
-  const provider = {
-    completeCallback(params) {
-      if (params.get("oauth_state") !== "expected") return null;
-      return { platform: params.get("oauth_platform"), channel: params.get("oauth_channel") };
-    },
-  };
-
-  const missed = applyProviderCallback(
-    emptyState(),
-    provider,
-    new URLSearchParams("oauth_platform=kick&oauth_channel=yayin&oauth_state=nope"),
-  );
-  assert.equal(missed.applied, false);
-
-  let state = connectAccount(emptyState(), "kick", "yayin").state;
-  state = addAssignee(state, "kick", "efe").state;
-  const same = applyProviderCallback(
-    state,
-    provider,
-    new URLSearchParams("oauth_platform=kick&oauth_channel=@Yayin&oauth_state=expected"),
-  );
-  assert.equal(same.applied, true);
-  assert.deepEqual(same.state.kick.assignees, ["efe"]);
-  assert.equal(JSON.stringify(same.state).includes("token"), false);
 });

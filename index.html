@@ -306,22 +306,42 @@
         </div>
       </section>
 
-      <section class="accounts" id="hesaplar" aria-labelledby="hesaplar-title">
+      <section class="accounts" id="hesaplar" aria-labelledby="hesaplar-title" data-signed-in="false" data-auth="loading" aria-busy="true">
         <div class="wrap">
           <p class="kicker">Hesaplar</p>
-          <h2 id="hesaplar-title">Kim <span class="cmd-inline">!clip</span> yazsın?</h2>
+          <h2 id="hesaplar-title">Hesabı bağla.</h2>
           <p class="lede">
-            Kick ve Twitch kanalını bağla. Her sohbet için !clip yazacakları
-            seç: belirli kişiler ya da sohbetteki herkes.
+            Google ile hesap aç. Sonra Kick veya Twitch hesabınla kanalı bağla.
+            Her sohbet için !clip yazacakları seç: belirli kişiler ya da sohbetteki herkes.
           </p>
           <p class="dev-note">
-            <strong>Geliştirme bağlantısı.</strong> Bu ortamda Kick veya Twitch
-            OAuth uygulaması yok. Kanal adını sen yazarsın; istemci sırrı ve
-            erişim jetonu istenmez. Bağlantı ve atamalar bu tarayıcıda kalır.
+            <strong>Oturum.</strong> Kanal, Kick veya Twitch profilinden gelir.
+            Kanal adı yazmak bağlantı sayılmaz. Giriş yapılandırılmadıysa düğme bunu söyler.
           </p>
-          <p class="persist-warning" data-persist-warning hidden>
-            Kayıt yazılamadı. Sayfa yenilenince bağlantı silinebilir.
-          </p>
+          <p class="persist-warning" data-auth-banner hidden></p>
+
+          <article class="account-card identity-card" data-google data-signed-in="false" aria-labelledby="google-title">
+            <div class="account-top">
+              <span class="num">hesap</span>
+              <p class="status-pill" data-google-pill>
+                <span class="sr-only">Hesap durumu: </span>
+                <span data-google-pill-text>kontrol</span>
+              </p>
+            </div>
+            <h3 id="google-title">Google</h3>
+            <p class="account-offline" data-google-offline>
+              Hesap durumu kontrol ediliyor.
+            </p>
+            <p class="account-channel" data-google-line hidden>
+              <span>hesap</span>
+              <strong data-google-name></strong>
+            </p>
+            <p class="account-email" data-google-email hidden></p>
+            <div class="account-actions">
+              <button class="btn" type="button" data-google-connect disabled data-connect-state="loading">Kontrol ediliyor</button>
+              <button class="btn" type="button" data-google-logout hidden>Çıkış yap</button>
+            </div>
+          </article>
 
           <div class="account-grid">
             <article class="account-card" data-platform="kick" data-connected="false" aria-labelledby="kick-title">
@@ -334,14 +354,15 @@
               </div>
               <h3 id="kick-title">Kick</h3>
               <p class="account-offline" data-offline>
-                Bağla, sonra bu sohbette !clip yazacak kişileri ekle.
+                Kanal durumu kontrol ediliyor.
               </p>
               <p class="account-channel" data-channel-line hidden>
                 <span>kanal</span>
                 <strong data-channel-name></strong>
               </p>
+              <p class="account-source" data-channel-source hidden>Kick oturumundan</p>
               <div class="account-actions">
-                <button class="btn btn-signal" type="button" data-connect aria-haspopup="dialog">Kick bağla</button>
+                <button class="btn" type="button" data-connect disabled data-connect-state="loading">Kontrol ediliyor</button>
                 <button class="btn" type="button" data-disconnect hidden>Bağlantıyı kes</button>
               </div>
               <fieldset class="mode-choice" data-mode-choice hidden>
@@ -395,14 +416,15 @@
               </div>
               <h3 id="twitch-title">Twitch</h3>
               <p class="account-offline" data-offline>
-                Bağla, sonra bu sohbette !clip yazacak kişileri ekle.
+                Kanal durumu kontrol ediliyor.
               </p>
               <p class="account-channel" data-channel-line hidden>
                 <span>kanal</span>
                 <strong data-channel-name></strong>
               </p>
+              <p class="account-source" data-channel-source hidden>Twitch oturumundan</p>
               <div class="account-actions">
-                <button class="btn btn-signal" type="button" data-connect aria-haspopup="dialog">Twitch bağla</button>
+                <button class="btn" type="button" data-connect disabled data-connect-state="loading">Kontrol ediliyor</button>
                 <button class="btn" type="button" data-disconnect hidden>Bağlantıyı kes</button>
               </div>
               <fieldset class="mode-choice" data-mode-choice hidden>
@@ -504,7 +526,8 @@
               <p class="form-error" data-demo-error role="alert"></p>
               <p class="demo-note">
                 Gerçek bir Kick veya Twitch sohbeti yok. Düğme, yazdığın kullanıcı
-                adıyla !clip dener. İzin, bağladığın kanala ve seçtiğin kurala bakar.
+                adıyla !clip dener. Kanal ancak o platformun oturumundan bağlanır.
+                Ad yazmak kanalı bağlamaz. Dosya bir video değildir.
               </p>
             </form>
 
@@ -625,26 +648,13 @@
       aria-describedby="link-dialog-body"
     >
       <form method="dialog">
-        <p class="kicker" data-dialog-kicker>Geliştirme bağlantısı</p>
-        <h3 id="link-dialog-title">Kanalı bağla</h3>
+        <p class="kicker" data-dialog-kicker>Hesap</p>
+        <h3 id="link-dialog-title">Bağlantıyı kes</h3>
         <p class="dialog-body" id="link-dialog-body"></p>
-        <div class="field" data-channel-field>
-          <label for="link-channel">Kanal adı</label>
-          <input
-            id="link-channel"
-            name="channel"
-            autocomplete="off"
-            autocapitalize="off"
-            spellcheck="false"
-            maxlength="32"
-            placeholder="ornek_kanal"
-          />
-          <p class="field-hint">2–25 karakter. Harf, rakam ve alt çizgi. Baştaki @ silinir.</p>
-        </div>
         <p class="form-error" data-dialog-error role="alert"></p>
         <div class="dialog-actions">
           <button class="btn" type="button" data-cancel>Vazgeç</button>
-          <button class="btn btn-signal" type="submit" data-confirm>Bağla</button>
+          <button class="btn btn-ink" type="submit" data-confirm>Bağlantıyı kes</button>
         </div>
       </form>
     </dialog>
