@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { KICK_CLIP_MAX_SECONDS, createKickClip, kickClipWindow } from "./kick-clip.js";
+import { CLIP_AFTER_MS, CLIP_BEFORE_MS } from "../src/clips.js";
+import { KICK_CLIP_MAX_SECONDS, KICK_CLIP_WAIT_MS, createKickClip, kickClipWindow } from "./kick-clip.js";
 
 const CLIP_ID = "clip_01M7NY93KEKR2FRKCAMJJE8HT5";
 const VIDEO_ID = "01a1eb77-7548-7eb2-b09e-8ff7f882ce76";
@@ -16,19 +17,30 @@ function jsonResponse(status, body) {
   };
 }
 
-test("Kick's clip window is 180 seconds at the end of the buffer", () => {
+test("the trim is 90 seconds before and 90 seconds after, 180 total", () => {
+  assert.equal(CLIP_BEFORE_MS, 90_000);
+  assert.equal(CLIP_AFTER_MS, 90_000);
+  assert.equal(KICK_CLIP_WAIT_MS, 90_000);
   assert.equal(KICK_CLIP_MAX_SECONDS, 180);
-  assert.deepEqual(kickClipWindow(600), { trim_duration: 180, trim_start: 420 });
-  assert.deepEqual(kickClipWindow(90), { trim_duration: 180, trim_start: 0 });
-  assert.equal(kickClipWindow(600).trim_duration === 300, false);
+  const window = kickClipWindow(600);
+  assert.equal(window.trim_duration, 180);
+  assert.equal(window.trim_start, 420);
+  assert.equal(window.beforeSeconds, 90);
+  assert.equal(window.afterSeconds, 90);
+  assert.equal(window.trim_start + window.trim_duration, 600);
+  assert.equal(window.trim_duration, window.beforeSeconds + window.afterSeconds);
+  assert.equal(kickClipWindow(90).trim_start, 0);
   assert.equal(kickClipWindow("600"), null);
 });
 
-test("an allowed clip calls Kick's create and finalize and does not fetch media", async () => {
+test("an allowed clip waits 90 seconds, then finalizes 180 seconds ending then", async () => {
   const calls = [];
   const result = await createKickClip({
     accessToken: "kick-user-access",
     channel: "Ada_Kick",
+    delay: async (ms) => {
+      calls.push({ url: "wait", method: "WAIT", body: String(ms), authorization: "" });
+    },
     fetchImpl: async (url, options = {}) => {
       const target = String(url);
       calls.push({
@@ -62,17 +74,20 @@ test("an allowed clip calls Kick's create and finalize and does not fetch media"
 
   assert.equal(result.ok, true);
   assert.equal(result.url, `https://kick.com/ada_kick/clips/${CLIP_ID}`);
+  assert.equal(result.beforeSeconds, 90);
+  assert.equal(result.afterSeconds, 90);
   assert.equal(result.duration, 180);
   assert.equal(result.trimStart, 420);
-  assert.deepEqual(JSON.parse(calls[1].body), { video_id: VIDEO_ID });
-  assert.equal(calls[1].authorization, "Bearer kick-user-access");
-  assert.deepEqual(JSON.parse(calls[2].body), {
+  assert.deepEqual(calls.map((call) => call.method), ["GET", "WAIT", "POST", "POST"]);
+  assert.equal(calls[1].body, "90000");
+  assert.deepEqual(JSON.parse(calls[2].body), { video_id: VIDEO_ID });
+  assert.equal(calls[2].authorization, "Bearer kick-user-access");
+  assert.deepEqual(JSON.parse(calls[3].body), {
     title: "yayin",
     trim_duration: 180,
     trim_start: 420,
   });
-  assert.equal(calls[2].body.includes("300"), false);
-  assert.equal(calls[2].body.includes("offset"), false);
+  assert.equal(calls[3].body.includes("300"), false);
   assert.equal(calls.some((call) => call.url.includes("m3u8") || call.url.includes("playback")), false);
   assert.equal(calls.some((call) => call.url === MEDIA), false);
   assert.equal(calls[0].authorization, "");
@@ -83,6 +98,9 @@ test("a channel that is not live does not call the clip API", async () => {
   const result = await createKickClip({
     accessToken: "kick-user-access",
     channel: "ada_kick",
+    delay: async () => {
+      throw new Error("offline channel waited");
+    },
     fetchImpl: async (url) => {
       calls.push(String(url));
       return jsonResponse(200, { slug: "ada_kick", livestream: null, playback_url: MEDIA });

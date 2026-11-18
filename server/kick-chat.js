@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { normalizeName } from "../src/accounts.js";
-import { decideClip } from "../src/clips.js";
+import { CLIP_AFTER_MS, CLIP_BEFORE_MS, decideClip } from "../src/clips.js";
 import { sameSiteOrigin } from "./auth-http.js";
 import { createKickClip } from "./kick-clip.js";
 
@@ -15,7 +15,7 @@ const SEEN_LIMIT = 2_000;
 const KEY_TTL_MS = 60 * 60 * 1000;
 
 const DENIED_TEXT = "Bu sohbette !clip yalnızca atanan kişilerde.";
-const READY_TEXT = "Kick klip hazır. En uzun süre 180 saniye: ";
+const READY_TEXT = `Kick klip hazır. ${CLIP_BEFORE_MS / 1000} saniye önce, ${CLIP_AFTER_MS / 1000} saniye sonra: `;
 const OFFLINE_TEXT = "Kanal yayında değil, klip yok.";
 const RATE_TEXT = "Kick klip sınırı. Biraz sonra tekrar dene.";
 const FAIL_TEXT = "Kick klip oluşturamadı.";
@@ -98,11 +98,15 @@ export function createKickListener({
   bearerFor,
   accountFor,
   clip = createKickClip,
+  delay = null,
 } = {}) {
   const bySession = new Map();
   const seen = new Map();
   const ready = new Map();
   const inflight = new Set();
+  const pending = new Set();
+  const jobs = new Set();
+  const abort = new AbortController();
   let cachedKey = null;
   let pendingKey = null;
 
@@ -264,7 +268,7 @@ export function createKickListener({
       return { status: 401 };
     }
     if (headers.type !== EVENT || headers.version !== "1") return { status: 204 };
-    if (seen.has(messageId) || inflight.has(messageId)) return { status: 204 };
+    if (seen.has(messageId) || inflight.has(messageId) || pending.has(messageId)) return { status: 204 };
     inflight.add(messageId);
     try {
       const outcome = await dispatch(rawBody, messageId);
@@ -322,34 +326,58 @@ export function createKickListener({
       ready.delete(messageId);
       return { status: 204, remember: true };
     }
-    const created = await clip({
-      fetchImpl,
-      accessToken: token,
-      channel: account.channel,
-    });
+    pending.add(messageId);
+    const job = publishClip(token, account.channel, messageId)
+      .finally(() => pending.delete(messageId));
+    jobs.add(job);
+    job.finally(() => jobs.delete(job));
+    return { status: 204, remember: false };
+  }
+
+  async function publishClip(token, channel, messageId) {
+    let created;
+    try {
+      created = await clip({
+        fetchImpl,
+        accessToken: token,
+        channel,
+        delay: delay ?? undefined,
+        signal: abort.signal,
+      });
+    } catch {
+      created = { ok: false, code: "clip" };
+    }
+    if (abort.signal.aborted || created?.code === "closed") return;
     if (!created?.ok || typeof created.url !== "string" || !created.url.startsWith("https://kick.com/")) {
       const posted = await postChat(token, failureText(created?.code)).catch(() => false);
-      if (!posted) return { status: 502, remember: false };
-      return { status: 204, remember: true };
+      if (posted) remember(messageId);
+      return;
     }
     const content = `${READY_TEXT}${created.url}`;
     const posted = await postChat(token, content).catch(() => false);
     if (!posted) {
       hold(messageId, content);
-      return { status: 502, remember: false };
+      return;
     }
-    return { status: 204, remember: true };
+    ready.delete(messageId);
+    remember(messageId);
+  }
+
+  async function settled() {
+    while (jobs.size) await Promise.allSettled([...jobs]);
   }
 
   function close() {
+    abort.abort();
     bySession.clear();
     seen.clear();
     ready.clear();
+    pending.clear();
     inflight.clear();
     cachedKey = null;
   }
 
-  return { start, stop, receive, listening, close };
+  return { start, stop, receive, listening, close, settled };
 }
 
 function header(req, name) {

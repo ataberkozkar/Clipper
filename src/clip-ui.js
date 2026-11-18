@@ -133,7 +133,7 @@ export function setupClipDemo({ form, log, getAccount }) {
 
       const text = document.createElement("span");
       text.textContent =
-        `${label}: klip hazır. 2,5 dakika önce, 2,5 dakika sonra. ` +
+        `${label}: klip hazır. 90 saniye önce, 90 saniye sonra. ` +
         "Dosya bu sitede. 30 dakika indirilebilir, sonra silinir. ";
       const link = document.createElement("a");
       link.className = "chat-link";
