@@ -40,6 +40,23 @@ test("the site lifetime is 30 minutes when no shorter clock is injected", async 
   }
 });
 
+test("a text buffer is not stored as the video", async () => {
+  const directory = await tempDir();
+  const store = createClipStore({ directory, createId: () => "abc123abc123abcd" });
+  try {
+    const saved = await store.saveVideo({
+      ...assigned,
+      bytes: Buffer.from("this is text, not a video\n"),
+    });
+    assert.equal(saved.ok, false);
+    assert.equal(saved.code, "video");
+    assert.deepEqual(await fs.readdir(directory), []);
+  } finally {
+    store.close();
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("a refused command does not store a file", async () => {
   const directory = await tempDir();
   const store = createClipStore({ directory, createId: () => "abc123abc123abcd" });

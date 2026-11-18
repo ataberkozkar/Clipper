@@ -151,6 +151,15 @@ test("unset credentials do not invent a token or a channel", async () => {
     assert.equal(typed.json.channel, undefined);
     assert.equal(called, false);
 
+    const typedOauth = await request(port, "GET", "/oauth/kick?channel=berkanlol");
+    assert.equal(typedOauth.status, 503);
+    assert.equal(typedOauth.location, "");
+    assert.equal(typedOauth.json.code, "unconfigured");
+    assert.equal(typedOauth.json.message, unconfiguredLabel("kick"));
+    assert.equal(typedOauth.json.channel, undefined);
+    assertNoSecrets(typedOauth.json);
+    assert.equal(called, false);
+
     const after = await request(port, "GET", "/api/auth/session");
     assert.equal(after.json.accounts.kick.channel, null);
     assert.equal(after.json.signedIn, false);
@@ -215,7 +224,7 @@ test("oauth links the profile channel and ignores a typed name", async () => {
   const port = server.address().port;
   const origin = `http://127.0.0.1:${port}`;
   try {
-    const kickEarly = await request(port, "GET", "/api/auth/kick/start");
+    const kickEarly = await request(port, "GET", "/oauth/kick");
     assert.equal(kickEarly.status, 401);
     assert.equal(kickEarly.json.message, "Önce Google ile giriş yap");
     assert.equal(calls.length, 0);
@@ -260,20 +269,29 @@ test("oauth links the profile channel and ignores a typed name", async () => {
     assert.equal(typed.json.channel, undefined);
     assertNoSecrets(typed.json);
 
-    const kickStart = await request(port, "GET", "/api/auth/kick/start", { cookie });
+    const named = await request(port, "GET", "/oauth/kick?channel=berkanlol", { cookie });
+    assert.equal(named.status, 302);
+    assert.equal(named.location.includes("berkanlol"), false);
+    assert.equal(named.location.includes("kick-secret-value"), false);
+    const beforeKick = await request(port, "GET", "/api/auth/session", { cookie });
+    assert.equal(beforeKick.json.accounts.kick.channel, null);
+
+    const kickStart = await request(port, "GET", "/oauth/kick", { cookie });
     assert.equal(kickStart.status, 302);
     const kickQuery = kickStart.location.split("?")[1];
     assert.ok(kickQuery.indexOf("redirect=") < kickQuery.indexOf("redirect_uri="));
     const kickUrl = new URL(kickStart.location);
     assert.equal(kickUrl.origin, "https://id.kick.com");
+    assert.equal(kickUrl.pathname, "/oauth/authorize");
     assert.equal(kickUrl.searchParams.get("client_id"), "kick-client");
+    assert.equal(kickUrl.searchParams.get("redirect_uri"), `${origin}/oauth/kick`);
     assert.equal(kickUrl.searchParams.get("scope"), "user:read channel:read chat:write events:subscribe");
     assert.equal(kickStart.location.includes("kick-secret-value"), false);
 
     const kickBack = await request(
       port,
       "GET",
-      `/api/auth/kick/callback?code=kick-code&state=${encodeURIComponent(kickUrl.searchParams.get("state"))}&channel=berkanlol&oauth_channel=berkanlol`,
+      `/oauth/kick?code=kick-code&state=${encodeURIComponent(kickUrl.searchParams.get("state"))}&channel=berkanlol&oauth_channel=berkanlol`,
       { cookie },
     );
     assert.equal(kickBack.status, 302);
@@ -351,7 +369,11 @@ test("oauth links the profile channel and ignores a typed name", async () => {
     assert.equal(tokenCalls.length, 3);
     for (const call of calls) assert.equal(call.url.includes("secret-value"), false);
     for (const call of tokenCalls) assert.equal(call.body.includes("client_secret="), true);
-    assert.equal(calls.some((call) => call.url.startsWith("https://id.kick.com/oauth/token")), true);
+    const kickToken = calls.find((call) => call.url.startsWith("https://id.kick.com/oauth/token"));
+    assert.equal(kickToken.body.includes("client_id=kick-client"), true);
+    assert.equal(kickToken.body.includes(encodeURIComponent(`${origin}/oauth/kick`)), true);
+    assert.equal(kickToken.body.includes("client_secret=kick-secret-value"), true);
+    assert.equal(kickToken.body.includes("berkanlol"), false);
   } finally {
     auth.close();
     await new Promise((resolve) => server.close(resolve));

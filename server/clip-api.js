@@ -5,6 +5,7 @@ import { LINK_TTL_MS } from "../src/clips.js";
 import { createAuthMiddleware, createSiteAuth, readCookie, SESSION_COOKIE } from "./auth-http.js";
 import { createClipStore } from "./clip-store.js";
 import { createKickListener, createKickMiddleware } from "./kick-chat.js";
+import { stackKickClip } from "./montage.js";
 
 const CLIP_PATH = /\/clips\/([a-f0-9]{16,64})$/;
 
@@ -127,9 +128,11 @@ async function handle(store, accountFor, req, res, next) {
       res.end("Bu bağlantı çalışmıyor. Dosya yok ya da silindi.\n");
       return;
     }
+    const video = found.record.video === true;
     res.statusCode = 200;
-    res.setHeader("Content-Type", "text/plain; charset=utf-8");
-    res.setHeader("Content-Disposition", `inline; filename="${found.record.filename}"`);
+    res.setHeader("Content-Type", video ? "video/mp4" : "text/plain; charset=utf-8");
+    res.setHeader("Content-Disposition", `${video ? "attachment" : "inline"}; filename="${found.record.filename}"`);
+    res.setHeader("Content-Length", String(found.body.length));
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.end(found.body);
@@ -174,6 +177,8 @@ function mount(server) {
   const listener = createKickListener({
     bearerFor: (sessionId) => auth.bearerFor(sessionId),
     accountFor: (sessionId) => auth.kickAccount(sessionId),
+    clips: store,
+    montage: stackKickClip,
   });
   bridge.listener = listener;
   server.middlewares.use(createAuthMiddleware(auth));

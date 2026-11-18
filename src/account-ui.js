@@ -99,7 +99,7 @@ export function createDialogController(dialog) {
       return open(() => {
         kicker.textContent = "Hesap";
         title.textContent = "Çıkış yap";
-        body.textContent = `${label} oturumu kapanır. Kick ve Twitch bağlantıları bu oturumdan silinir.`;
+        body.textContent = `${label} oturumu kapanır. Kick bağlantısı bu oturumdan silinir.`;
         confirmBtn.textContent = "Çıkış yap";
       });
     },
@@ -365,7 +365,8 @@ export function setupAccountLinking({ section, dialog, live, fetchImpl = globalT
       signedIn: Boolean(view.signedIn),
     });
     if (control.disabled || control.state !== "ready") return;
-    window.location.assign(apiUrl(`api/auth/${platform}/start`));
+    const path = platform === "kick" ? "oauth/kick" : `api/auth/${platform}/start`;
+    window.location.assign(apiUrl(path));
   }
 
   async function onLogout() {

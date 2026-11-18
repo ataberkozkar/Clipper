@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { generateKeyPairSync, sign } from "node:crypto";
 import fs from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { CLIP_AFTER_MS, CLIP_BEFORE_MS } from "../src/clips.js";
+import { CLIP_AFTER_MS, CLIP_BEFORE_MS, LINK_TTL_MS } from "../src/clips.js";
 import { createAuthService } from "./auth.js";
+import { createClipStore } from "./clip-store.js";
 import { createKickListener, createKickMiddleware, isClipCommand, parseKickPublicKey } from "./kick-chat.js";
 
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -294,7 +296,7 @@ test("a refused user gets no file and no link", async () => {
   }
 });
 
-test("an allowed !clip posts Kick's clip link and does not download the stream", async () => {
+test("an allowed !clip posts Kick's clip and a same-origin vertical file without downloading the stream", async () => {
   const calls = [];
   const order = [];
   const now = 1_700_000_000_000;
@@ -302,6 +304,23 @@ test("an allowed !clip posts Kick's clip link and does not download the stream",
   const videoId = "01a1eb77-7548-7eb2-b09e-8ff7f882ce76";
   const media = "https://example.invalid/secret.m3u8";
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "clipper-kick-"));
+  const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "clipper-tiny-"));
+  const tinyPath = path.join(scratch, "tiny.mp4");
+  execFileSync("ffmpeg", [
+    "-y", "-v", "error",
+    "-f", "lavfi", "-i", "color=c=black:s=16x16:d=0.2:r=10",
+    "-c:v", "libx264", "-pix_fmt", "yuv420p",
+    tinyPath,
+  ], { stdio: "ignore" });
+  const videoBytes = await fs.readFile(tinyPath);
+  await fs.rm(scratch, { recursive: true, force: true });
+  let failMontage = false;
+  let store;
+  store = createClipStore({
+    directory,
+    now: () => now,
+    createId: () => "abc123abc123abcd",
+  });
   const listener = createKickListener({
     publicKey,
     now: () => now,
@@ -348,6 +367,13 @@ test("an allowed !clip posts Kick's clip link and does not download the stream",
       assignees: ["mod_efe"],
     }),
     bearerFor: async () => "kick-user-access",
+    clips: store,
+    montage: async ({ pageUrl }) => {
+      order.push("montage");
+      assert.equal(pageUrl, `https://kick.com/ada_kick/clips/${clipId}`);
+      if (failMontage) return { ok: false, code: "montage" };
+      return { ok: true, bytes: videoBytes, layout: "detected", note: "bulundu" };
+    },
   });
   const server = await listen((req, res, next) => {
     createKickMiddleware(listener)(req, res, next);
@@ -367,7 +393,7 @@ test("an allowed !clip posts Kick's clip link and does not download the stream",
 
     const raw = eventBody({ user: "Mod_Efe", slug: "Ada_Kick" });
     const timestamp = new Date(now).toISOString();
-    const posted = await request(port, "POST", "/api/kick/events", {
+    const posted = await request(port, "POST", "/kick/webhook", {
       body: raw,
       headers: {
         Host: "evil.example",
@@ -386,9 +412,11 @@ test("an allowed !clip posts Kick's clip link and does not download the stream",
     const content = JSON.parse(chat.body).content;
     assert.equal(JSON.parse(chat.body).type, "bot");
     assert.equal(chat.authorization, "Bearer kick-user-access");
+    const downloadUrl = `http://127.0.0.1:${port}/clips/abc123abc123abcd`;
     assert.equal(content.includes(`https://kick.com/ada_kick/clips/${clipId}`), true);
+    assert.equal(content.includes(downloadUrl), true);
+    assert.match(content, /Ekran üstte, kamera altta/);
     assert.equal(content.includes("evil.example"), false);
-    assert.equal(content.includes("127.0.0.1"), false);
     assert.match(content, /90 saniye önce, 90 saniye sonra/);
     assert.equal(content.includes("2,5"), false);
     assert.equal(CLIP_BEFORE_MS, 90_000);
@@ -399,12 +427,19 @@ test("an allowed !clip posts Kick's clip link and does not download the stream",
     const waited = order.indexOf("wait:90000");
     const opened = order.findIndex((step) => step.startsWith("POST https://web.kick.com/api/v1/clips"));
     const trimmed = order.findIndex((step) => step.includes("/finalize"));
+    const montageAt = order.indexOf("montage");
+    const chatAt = order.findIndex((step) => step.startsWith("POST https://api.kick.com/public/v1/chat"));
     assert.equal(waited > order.findIndex((step) => step.includes("/channels/ada_kick/info")), true);
-    assert.equal(waited < opened && opened < trimmed, true);
-    assert.equal(calls.some((call) => call.url.includes("m3u8") || call.url.includes("playback")), false);
-    assert.deepEqual(await fs.readdir(directory), []);
+    assert.equal(waited < opened && opened < trimmed && trimmed < montageAt && montageAt < chatAt, true);
+    assert.equal(calls.some((call) => call.url === media || call.url.includes("playback")), false);
+    const saved = await store.read("abc123abc123abcd");
+    assert.equal(saved.record.video, true);
+    assert.equal(saved.record.filename, "clipper-abc123abc123abcd.mp4");
+    assert.equal(saved.body.subarray(4, 8).toString("ascii"), "ftyp");
+    assert.equal(saved.record.expiresAt - saved.record.createdAt, LINK_TTL_MS);
+    assert.deepEqual((await fs.readdir(directory)).sort(), ["abc123abc123abcd.json", "abc123abc123abcd.mp4"]);
 
-    const unsigned = await request(port, "POST", "/api/kick/events", {
+    const unsigned = await request(port, "POST", "/kick/webhook", {
       body: eventBody({ user: "mod_efe" }),
       headers: {
         "Content-Type": "application/json",
@@ -416,9 +451,34 @@ test("an allowed !clip posts Kick's clip link and does not download the stream",
     });
     assert.equal(unsigned.status, 401);
     assert.equal(calls.filter((call) => call.url.startsWith("https://api.kick.com/public/v1/chat")).length, 1);
+
+    failMontage = true;
+    const rawFail = eventBody({ user: "mod_efe" });
+    const failId = "01HZ8X9K2M4N6P8Q0R2S4T6V8Y";
+    const failed = await request(port, "POST", "/kick/webhook", {
+      body: rawFail,
+      headers: {
+        "Content-Type": "application/json",
+        "Kick-Event-Message-Id": failId,
+        "Kick-Event-Message-Timestamp": timestamp,
+        "Kick-Event-Signature": signBody(failId, timestamp, rawFail),
+        "Kick-Event-Type": "chat.message.sent",
+        "Kick-Event-Version": "1",
+      },
+    });
+    assert.equal(failed.status, 204);
+    await listener.settled();
+    const chats = calls.filter((call) => call.url.startsWith("https://api.kick.com/public/v1/chat"));
+    assert.equal(chats.length, 2);
+    const second = JSON.parse(chats[1].body).content;
+    assert.equal(second.includes(`https://kick.com/ada_kick/clips/${clipId}`), true);
+    assert.equal(second.includes(downloadUrl), false);
+    assert.equal(second.includes("Ekran üstte"), false);
+    assert.equal((await fs.readdir(directory)).includes("abc123abc123abcd.txt"), false);
   } finally {
     await listener.settled();
     listener.close();
+    store?.close();
     await new Promise((resolve) => server.close(resolve));
     await fs.rm(directory, { recursive: true, force: true });
   }

@@ -89,6 +89,7 @@ function authorizeUrl(provider, { id, redirectUri, state, challenge }) {
 }
 
 function callbackUrl(origin, provider) {
+  if (provider === "kick") return `${origin}/oauth/kick`;
   return `${origin}/api/auth/${provider}/callback`;
 }
 
