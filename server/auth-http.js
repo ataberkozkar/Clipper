@@ -5,6 +5,7 @@ const MAX_AGE = 14 * 24 * 60 * 60;
 const BODY_LIMIT = 4 * 1024;
 const HOST = /^(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
 const ROUTE = /^(?:\/[^/]+)?\/api\/auth(?:\/(session|logout|account)|\/(google|kick|twitch)\/(start|callback))?$/;
+const KICK_OAUTH = /^(?:\/[^/]+)?\/oauth\/kick$/;
 
 /** Origin of this dev site. A webhook Host header is not accepted here. */
 export function sameSiteOrigin(value) {
@@ -132,6 +133,10 @@ export function createAuthMiddleware(auth) {
 
 async function handle(auth, req, res, next) {
   const url = new URL(req.url ?? "/", "http://127.0.0.1");
+  if (KICK_OAUTH.test(url.pathname)) {
+    await handleKickOauth(auth, req, res, url);
+    return;
+  }
   const route = routeOf(url.pathname);
   if (!route) {
     next();
@@ -222,6 +227,37 @@ async function handle(auth, req, res, next) {
     return;
   }
   sendJson(res, result.status, result.view);
+}
+
+async function handleKickOauth(auth, req, res, url) {
+  if (req.method !== "GET") {
+    sendJson(res, 405, { ok: false, code: "method", message: "Bu istek yok." });
+    return;
+  }
+  const origin = requestOrigin(req);
+  if (!origin) {
+    sendJson(res, 400, { ok: false, code: "origin", message: "Bu adres kullanılamaz." });
+    return;
+  }
+  const secure = origin.startsWith("https://");
+  const session = auth.sessionFromId(readCookie(req.headers.cookie, SESSION_COOKIE));
+  const returning = url.searchParams.has("code") || url.searchParams.has("error");
+  if (returning) {
+    const finished = await auth.finish("kick", url.searchParams, session, origin);
+    if (!finished.ok) {
+      redirect(res, pageLocation(origin, { auth_error: finished.code || "exchange" }));
+      return;
+    }
+    res.setHeader("Set-Cookie", cookie(finished.session.id, secure));
+    redirect(res, pageLocation(origin, { auth_linked: finished.linked }));
+    return;
+  }
+  const started = auth.begin("kick", session, origin);
+  if (!started.ok) {
+    sendJson(res, started.status, { ok: false, code: started.code, message: started.message });
+    return;
+  }
+  redirect(res, started.redirect);
 }
 
 export function createSiteAuth(options) {
