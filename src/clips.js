@@ -1,12 +1,12 @@
 import { normalizeName, PLATFORMS } from "./accounts.js";
 
-/** 2.5 minutes before the command, in milliseconds. */
-export const CLIP_BEFORE_MS = 2.5 * 60 * 1000;
+/** 90 seconds before the command, in milliseconds. */
+export const CLIP_BEFORE_MS = 90 * 1000;
 
-/** 2.5 minutes after the command, in milliseconds. */
-export const CLIP_AFTER_MS = 2.5 * 60 * 1000;
+/** 90 seconds after the command, in milliseconds. */
+export const CLIP_AFTER_MS = 90 * 1000;
 
-/** One clip: 5 minutes total. */
+/** One clip: 180 seconds, 90 before the command and 90 after. */
 export const CLIP_TOTAL_MS = CLIP_BEFORE_MS + CLIP_AFTER_MS;
 
 /**

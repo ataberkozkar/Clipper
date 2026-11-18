@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
-    "test": "node --test src/accounts.test.js src/auth-client.test.js src/clips.test.js src/clip-file.test.js src/copy.test.js server/clip-store.test.js server/clip-api.test.js server/auth.test.js server/kick-capture.test.js server/kick-chat.test.js"
+    "test": "node --test src/accounts.test.js src/auth-client.test.js src/clips.test.js src/clip-file.test.js src/copy.test.js server/clip-store.test.js server/clip-api.test.js server/auth.test.js server/kick-clip.test.js server/kick-chat.test.js"
   },
   "devDependencies": {
     "vite": "^7.1.0"

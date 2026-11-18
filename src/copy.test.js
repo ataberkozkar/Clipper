@@ -18,19 +18,22 @@ function rejectsOldWindow(text) {
   assert.equal(/[−+]5 dk/.test(text), false);
 }
 
-test("landing copy describes the 5 minute clip and the 30 minute file", () => {
+test("landing copy describes the 90 second sides and the 30 minute file", () => {
   rejectsOldWindow(html);
   rejectsOldWindow(main);
-  assert.match(html, /2,5 dakika önce/);
-  assert.match(html, /2,5 dakika sonra/);
+  assert.match(html, /90 saniye önce/);
+  assert.match(html, /90 saniye sonra/);
+  assert.equal(/2,5 dakika/.test(html), false);
+  assert.equal(/2,5 dakika/.test(main), false);
   assert.match(html, /30 dakika/);
   assert.match(html, /Belirli kişiler/);
   assert.match(html, /Sohbetteki herkes/);
   assert.match(html, /bu sitenin kendi adresindedir|bu siteden/);
-  assert.match(main, /2,5 dakika/);
-  assert.match(readme, /2\.5 minutes before/);
-  assert.match(readme, /2\.5 minutes after/);
+  assert.match(main, /90 saniye/);
+  assert.match(readme, /90 seconds before/);
+  assert.match(readme, /90 seconds after/);
   assert.match(readme, /30 minutes/);
+  assert.equal(/2\.5 minutes/.test(readme), false);
   assert.equal(/(^|[^.\d])5 minutes before/.test(readme), false);
   assert.equal(/(^|[^.\d])5 minutes after/.test(readme), false);
 });

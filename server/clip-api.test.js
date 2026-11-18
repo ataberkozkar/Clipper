@@ -108,7 +108,7 @@ test("the same-origin URL serves the file, then 404s after the test clock expire
     assert.match(download.text, /Kanal: yayin_kick/);
     assert.equal(download.text.includes("typed_name"), false);
     assert.match(download.text, /İsteyen: mod_efe/);
-    assert.match(download.text, /2,5 dakika önce, 2,5 dakika sonra/);
+    assert.match(download.text, /90 saniye önce, 90 saniye sonra/);
 
     const outsider = await request(port, "POST", "/api/clips", {
       platform: "twitch",

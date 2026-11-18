@@ -1,4 +1,4 @@
-import { LINK_TTL_MS } from "./clips.js";
+import { CLIP_AFTER_MS, CLIP_BEFORE_MS, CLIP_TOTAL_MS, LINK_TTL_MS } from "./clips.js";
 
 export function clipExpired(expiresAt, now) {
   return typeof expiresAt !== "number" || expiresAt <= now;
@@ -25,8 +25,8 @@ export function renderClipFile(record) {
     `Platform: ${platformLabel(record.platform)}`,
     `Kanal: ${record.channel}`,
     `İsteyen: ${record.user}`,
-    "Pencere: komuttan 2,5 dakika önce, 2,5 dakika sonra",
-    "Toplam: 5 dakika",
+    `Pencere: komuttan ${CLIP_BEFORE_MS / 1000} saniye önce, ${CLIP_AFTER_MS / 1000} saniye sonra`,
+    `Toplam: ${CLIP_TOTAL_MS / 1000} saniye`,
     `Oluşturulma: ${new Date(record.createdAt).toISOString()}`,
     `İndirme süresi: ${lifetimeSentence(record.ttlMs)}`,
     `Silinme: ${new Date(record.expiresAt).toISOString()}`,

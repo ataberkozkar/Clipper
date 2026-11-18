@@ -6,7 +6,7 @@
     <title>Clipper — canlı yayın klip botu</title>
     <meta
       name="description"
-      content="Clipper; Kick, Twitch ve YouTube canlı yayınlarında !clip komutuyla kesit alır. Klip, komuttan 2,5 dakika önce başlar ve 2,5 dakika sonra biter. Dosya bu sitede 30 dakika indirilebilir."
+      content="Clipper; Kick, Twitch ve YouTube canlı yayınlarında !clip komutuyla kesit alır. Klip, komuttan 90 saniye önce başlar ve 90 saniye sonra biter. Dosya bu sitede 30 dakika indirilebilir."
     />
     <meta name="theme-color" content="#efe6d6" />
     <meta name="google" content="notranslate" />
@@ -57,8 +57,8 @@
           </div>
           <div class="hero-lead">
             <p>
-              Yayıncı kimin yazacağını seçer. Clipper, komuttan 2,5 dakika
-              öncesini ve 2,5 dakika sonrasını keser. Toplam beş dakikalık
+              Yayıncı kimin yazacağını seçer. Clipper, komuttan 90 saniye
+              öncesini ve 90 saniye sonrasını keser. Toplam 180 saniyelik
               tek klip. Bot bağlantıyı bu siteden bırakır.
             </p>
             <div class="actions">
@@ -75,9 +75,9 @@
             </figcaption>
             <div class="sprockets" aria-hidden="true"></div>
             <div class="ruler" aria-hidden="true">
-              <span>−2:30</span>
+              <span>−1:30</span>
               <span>0:00</span>
-              <span>+2:30</span>
+              <span>+1:30</span>
             </div>
             <div
               class="track"
@@ -92,7 +92,7 @@
                 data-zone="before"
               >
                 <span class="zone-kicker">geri</span>
-                <span class="zone-title">2,5 dakika önce</span>
+                <span class="zone-title">90 saniye önce</span>
                 <span class="zone-note">Kurulum klipte kalır</span>
               </button>
               <button
@@ -113,23 +113,23 @@
                 data-zone="after"
               >
                 <span class="zone-kicker">ileri</span>
-                <span class="zone-title">2,5 dakika sonra</span>
+                <span class="zone-title">90 saniye sonra</span>
                 <span class="zone-note">Tepki klipte kalır</span>
               </button>
             </div>
             <div class="span-label">
               <span class="span-arm" aria-hidden="true"></span>
-              <p>5 dakika</p>
+              <p>180 saniye</p>
             </div>
             <p class="zone-detail" id="zone-detail" aria-live="polite">
               Pencerenin ortası, !clip yazıldığı andır. Klip bu ana göre
-              hizalanır: 2,5 dakika geriye, 2,5 dakika ileriye.
+              hizalanır: 90 saniye geriye, 90 saniye ileriye.
             </p>
             <div class="bug" aria-hidden="true">
               <span>CLIPPER</span>
-              <span>−02:30</span>
+              <span>−01:30</span>
               <span class="bug-live">REC</span>
-              <span>+02:30</span>
+              <span>+01:30</span>
             </div>
             <div class="sprockets" aria-hidden="true"></div>
             <p class="stamp" aria-hidden="true">canlı<br />yayın</p>
@@ -147,13 +147,13 @@
             pencereyi kilitler. Bot sohbete bu siteden bir indirme bağlantısı
             bırakır.
           </p>
-          <p class="formula" aria-label="Eksi 2,5 dakika artı komut artı 2,5 dakika, 5 dakika">
-            <span>−2,5 dk</span>
+          <p class="formula" aria-label="Eksi 90 saniye artı komut artı 90 saniye, 180 saniye">
+            <span>−90 sn</span>
             <span class="op" aria-hidden="true">+</span>
             <span class="formula-cmd">!clip</span>
             <span class="op" aria-hidden="true">+</span>
-            <span>+2,5 dk</span>
-            <span class="formula-eq">= 5 dk</span>
+            <span>+90 sn</span>
+            <span class="formula-eq">= 180 sn</span>
           </p>
 
           <div class="flow-grid">
@@ -205,8 +205,8 @@
                 <span class="step-copy">
                   <strong>Pencere kilitlenir</strong>
                   <span class="step-body">
-                    Bot kesiti komut anına göre ayarlar: 2,5 dakika geriye,
-                    2,5 dakika ileriye. Toplam beş dakika.
+                    Bot kesiti komut anına göre ayarlar: 90 saniye geriye,
+                    90 saniye ileriye. Toplam 180 saniye.
                   </span>
                 </span>
               </button>
@@ -255,11 +255,11 @@
               <div class="chat-panel" data-step="3">
                 <p class="msg"><span class="who who-bot">Clipper</span><span>pencere kilitlendi</span></p>
                 <div class="chat-window" aria-hidden="true">
-                  <span>−2:30</span>
+                  <span>−1:30</span>
                   <strong>!clip</strong>
-                  <span>+2:30</span>
+                  <span>+1:30</span>
                 </div>
-                <p class="msg"><span class="who who-bot">Clipper</span><span>5 dakika</span></p>
+                <p class="msg"><span class="who who-bot">Clipper</span><span>180 saniye</span></p>
                 <p class="chat-status">kesiliyor</p>
               </div>
 
@@ -487,7 +487,7 @@
             </li>
             <li>
               <strong>Pencere</strong>
-              <span>2,5 dakika önce, 2,5 dakika sonra. Toplam 5 dakika.</span>
+              <span>90 saniye önce, 90 saniye sonra. Toplam 180 saniye.</span>
             </li>
             <li>
               <strong>Dosya</strong>
@@ -555,7 +555,7 @@
             <p>
               Kısa dikey videolar için YouTube Shorts ve TikTok. Yayın kaydına
               daha yakın duran iş için normal, yatay YouTube videosu. Süre aynı
-              kalır: komuttan 2,5 dakika önce, 2,5 dakika sonra. İndirilen dosya
+              kalır: komuttan 90 saniye önce, 90 saniye sonra. İndirilen dosya
               30 dakika bu sitede kalır.
             </p>
           </div>
@@ -565,9 +565,9 @@
               <div class="phone">
                 <div class="screen screen-tall screen-warm">
                   <div class="safe">
-                    <span>−2:30</span>
+                    <span>−1:30</span>
                     <strong>!clip</strong>
-                    <span>+2:30</span>
+                    <span>+1:30</span>
                   </div>
                   <i class="progress" aria-hidden="true"></i>
                 </div>
@@ -590,7 +590,7 @@
                     <i>!clip</i>
                     <span></span>
                   </div>
-                  <p class="screen-time">−2:30 → +2:30</p>
+                  <p class="screen-time">−1:30 → +1:30</p>
                 </div>
               </div>
               <figcaption>
@@ -603,9 +603,9 @@
               <div class="phone phone-tall">
                 <div class="screen screen-tall screen-cool">
                   <div class="safe">
-                    <span>−2:30</span>
+                    <span>−1:30</span>
                     <strong>!clip</strong>
-                    <span>+2:30</span>
+                    <span>+1:30</span>
                   </div>
                   <span class="rail" aria-hidden="true"><i></i><i></i><i></i></span>
                 </div>
@@ -624,7 +624,7 @@
           <p class="kicker">Komut</p>
           <h2>Anı gör.<br /><span class="cmd-inline">!clip</span> yaz.<br />Klibi al.</h2>
           <p class="close-lead">
-            2,5 dakika önce, 2,5 dakika sonra. Bağlantı 30 dakika bu sitede durur.
+            90 saniye önce, 90 saniye sonra. Bağlantı 30 dakika bu sitede durur.
           </p>
           <button class="btn btn-ink" type="button" data-copy>
             <span class="btn-label">!clip kopyala</span>

@@ -3,10 +3,10 @@ import { setupClipDemo } from "./clip-ui.js";
 
 const zoneCopy = {
   before:
-    "Komuttan önceki 2,5 dakika klipte kalır. Hazırlık, sessizlik ve patlamadan hemen önceki görüntü silinmez.",
-  now: "Pencerenin ortası, !clip yazıldığı andır. Klip bu ana göre hizalanır: 2,5 dakika geriye, 2,5 dakika ileriye.",
+    "Komuttan önceki 90 saniye klipte kalır. Hazırlık, sessizlik ve patlamadan hemen önceki görüntü silinmez.",
+  now: "Pencerenin ortası, !clip yazıldığı andır. Klip bu ana göre hizalanır: 90 saniye geriye, 90 saniye ileriye.",
   after:
-    "Komuttan sonraki 2,5 dakika da içeri girer. Tepki, sohbetin yükselmesi ve yayıncının dönüşü klipte kalır.",
+    "Komuttan sonraki 90 saniye de içeri girer. Tepki, sohbetin yükselmesi ve yayıncının dönüşü klipte kalır.",
 };
 
 function wireRadioGroup(group, onChange) {

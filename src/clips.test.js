@@ -8,10 +8,10 @@ import {
   LINK_TTL_MS,
 } from "./clips.js";
 
-test("a clip is 2.5 minutes on each side and the link lives 30 minutes", () => {
-  assert.equal(CLIP_BEFORE_MS, 2.5 * 60 * 1000);
-  assert.equal(CLIP_AFTER_MS, 2.5 * 60 * 1000);
-  assert.equal(CLIP_TOTAL_MS, 5 * 60 * 1000);
+test("a clip is 90 seconds on each side and the link lives 30 minutes", () => {
+  assert.equal(CLIP_BEFORE_MS, 90 * 1000);
+  assert.equal(CLIP_AFTER_MS, 90 * 1000);
+  assert.equal(CLIP_TOTAL_MS, 180 * 1000);
   assert.equal(LINK_TTL_MS, 30 * 60 * 1000);
 });
 
