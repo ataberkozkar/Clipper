@@ -213,10 +213,11 @@ async function twitchChannel(fetchImpl, accessToken, clientId) {
 }
 
 /**
- * Google sign-in, then Kick and Twitch OAuth.
- * A channel is recorded only from the provider profile, never from a typed name.
- * The Kick access token stays in server memory so the chat listener can subscribe
- * and post. It is not put on the session object and not returned to the browser.
+ * Kick sign-in connects the channel on its own. Google can still sign in,
+ * and Twitch still waits for Google. A channel is recorded only from the
+ * provider profile, never from a typed name. The Kick access token stays in
+ * server memory so the chat listener can subscribe and post. It is not put
+ * on the session object and not returned to the browser.
  */
 export function createAuthService({
   env = process.env,
@@ -365,12 +366,16 @@ export function createAuthService({
     return session;
   }
 
+  function sessionReady(session) {
+    return Boolean(session && (session.google?.sub || session.accounts?.kick?.channel));
+  }
+
   function publicView(session) {
-    const current = session?.google?.sub ? session : null;
+    const current = sessionReady(session) ? session : null;
     return {
       ok: true,
       signedIn: Boolean(current),
-      google: current ? { name: current.google.name, email: current.google.email } : null,
+      google: current?.google?.sub ? { name: current.google.name, email: current.google.email } : null,
       providers: configuredMap(env),
       accounts: sanitizeState(current?.accounts),
     };
@@ -394,7 +399,7 @@ export function createAuthService({
         message: unconfiguredLabel(provider),
       };
     }
-    if (provider !== "google" && !session?.google?.sub) {
+    if (provider === "twitch" && !session?.google?.sub) {
       return { ok: false, status: 401, code: "google", message: NEEDS_GOOGLE };
     }
     sweep();
@@ -432,11 +437,12 @@ export function createAuthService({
       sessions.delete(previous.id);
     }
     const next = blankSession(newId());
-    const samePerson = previous?.google?.sub && previous.google.sub === profile.sub;
+    const samePerson = Boolean(previous?.google?.sub && previous.google.sub === profile.sub);
+    const inherit = Boolean(previous && (samePerson || !previous.google?.sub));
     next.google = { sub: profile.sub, email: profile.email, name: profile.name };
-    next.accounts = samePerson ? sanitizeState(previous.accounts) : emptyState();
+    next.accounts = inherit ? sanitizeState(previous.accounts) : emptyState();
     sessions.set(next.id, next);
-    const keepKick = Boolean(samePerson && previousToken && next.accounts.kick.channel);
+    const keepKick = Boolean(inherit && previousToken && next.accounts.kick.channel);
     if (keepKick) kickTokens.set(next.id, previousToken);
     if (previousToken) {
       try {
@@ -475,8 +481,11 @@ export function createAuthService({
     if (!code || code.length > 2048) return { ok: false, code: "exchange" };
 
     const sameBrowser = Boolean(session && attempt.sessionId && session.id === attempt.sessionId);
-    if (provider !== "google" && (!sameBrowser || !session.google?.sub)) {
+    if (provider === "twitch" && (!sameBrowser || !session?.google?.sub)) {
       return { ok: false, code: "google" };
+    }
+    if (provider === "kick" && attempt.sessionId && !sameBrowser) {
+      return { ok: false, code: "state" };
     }
 
     let exchanged = null;
@@ -507,15 +516,26 @@ export function createAuthService({
       return { ok: true, linked: "google", session: next };
     }
 
-    const linked = connectAccount(session.accounts, provider, profile.channel);
-    if (!linked.ok) return { ok: false, code: "profile" };
-    session.accounts = linked.state;
+    let target = session;
+    const freshKick = provider === "kick" && !attempt.sessionId;
+    if (freshKick) {
+      target = blankSession(newId());
+      sessions.set(target.id, target);
+    }
+    if (!target) return { ok: false, code: "google" };
+
+    const linked = connectAccount(target.accounts, provider, profile.channel);
+    if (!linked.ok) {
+      if (freshKick) sessions.delete(target.id);
+      return { ok: false, code: "profile" };
+    }
+    target.accounts = linked.state;
     if (provider === "kick") {
-      await forgetKick(session.id);
-      rememberKick(session.id, exchanged, profile.userId, origin);
+      await forgetKick(target.id);
+      rememberKick(target.id, exchanged, profile.userId, origin);
       try {
         await onKickReady?.({
-          sessionId: session.id,
+          sessionId: target.id,
           channel: linked.channel,
           userId: profile.userId,
           origin,
@@ -524,7 +544,7 @@ export function createAuthService({
         // OAuth still linked the channel. Chat can be subscribed again later.
       }
     }
-    return { ok: true, linked: provider, session };
+    return { ok: true, linked: provider, session: target };
   }
 
   async function logout(session) {
@@ -534,8 +554,8 @@ export function createAuthService({
   }
 
   async function mutate(session, body) {
-    if (!session?.google?.sub) {
-      return { ok: false, status: 401, code: "google", message: NEEDS_GOOGLE };
+    if (!sessionReady(session)) {
+      return { ok: false, status: 401, code: "kick", message: "Önce Kick ile giriş yap." };
     }
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return { ok: false, status: 400, code: "bad-json", message: "İstek okunamadı." };

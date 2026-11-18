@@ -3,11 +3,19 @@ import { createAuthService } from "./auth.js";
 export const SESSION_COOKIE = "clipper_sid";
 const MAX_AGE = 14 * 24 * 60 * 60;
 const BODY_LIMIT = 4 * 1024;
-const HOST = /^(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
+const DEV_HOST = /^(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
+const LIVE_HOST = "clipper.apps.grok.bot";
 const ROUTE = /^(?:\/[^/]+)?\/api\/auth(?:\/(session|logout|account)|\/(google|kick|twitch)\/(start|callback))?$/;
 const KICK_OAUTH = /^(?:\/[^/]+)?\/oauth\/kick$/;
 
-/** Origin of this dev site. A webhook Host header is not accepted here. */
+function hostKind(host) {
+  if (typeof host !== "string" || host.length > 200) return "";
+  if (DEV_HOST.test(host)) return "dev";
+  if (host === LIVE_HOST) return "live";
+  return "";
+}
+
+/** Origin of this site. A webhook Host header is not accepted here. */
 export function sameSiteOrigin(value) {
   if (typeof value !== "string" || value.length > 200) return "";
   let url;
@@ -18,14 +26,23 @@ export function sameSiteOrigin(value) {
   }
   if (url.username || url.password || url.search || url.hash) return "";
   if (url.pathname !== "/" && url.pathname !== "") return "";
+  if (url.host === LIVE_HOST) return url.protocol === "https:" ? url.origin : "";
   if (url.protocol !== "http:" && url.protocol !== "https:") return "";
-  if (!HOST.test(url.host)) return "";
+  if (!DEV_HOST.test(url.host)) return "";
   return url.origin;
 }
 
 export function requestOrigin(req) {
+  const forwarded = typeof req.headers?.["x-forwarded-host"] === "string"
+    ? req.headers["x-forwarded-host"].split(",")[0].trim()
+    : "";
+  if (forwarded === LIVE_HOST && req.headers?.["x-forwarded-proto"] === "https") {
+    return `https://${LIVE_HOST}`;
+  }
   const host = req.headers?.host;
-  if (typeof host !== "string" || !HOST.test(host)) return null;
+  const kind = hostKind(host);
+  if (kind === "live") return `https://${LIVE_HOST}`;
+  if (kind !== "dev") return null;
   const https = req.headers["x-forwarded-proto"] === "https" || req.socket?.encrypted === true;
   return `${https ? "https" : "http"}://${host}`;
 }

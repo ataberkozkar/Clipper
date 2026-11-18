@@ -4,6 +4,7 @@ import { CLIP_AFTER_MS, CLIP_BEFORE_MS, decideClip } from "../src/clips.js";
 import { sameSiteOrigin } from "./auth-http.js";
 import { createKickClip } from "./kick-clip.js";
 import { stackKickClip } from "./montage.js";
+import { createPeakScorer } from "./peak-score.js";
 
 const SUBSCRIPTIONS = "https://api.kick.com/public/v1/events/subscriptions";
 const CHAT = "https://api.kick.com/public/v1/chat";
@@ -99,8 +100,10 @@ async function requestJson(fetchImpl, url, options) {
 /**
  * Listens to Kick chat for one OAuth-connected channel and posts Kick's own
  * clip link back, then stacks that clip and posts the file on this site.
- * A typed channel name never starts it. Webhook signatures use Kick's public
- * key. The live stream is not recorded. The download is Kick's finished clip.
+ * The same chat is scored. The strongest burst becomes a Short on the
+ * signed-in user's panel. A typed channel name never starts it. Webhook
+ * signatures use Kick's public key. The live stream is not recorded.
+ * The download is Kick's finished clip.
  */
 export function createKickListener({
   fetchImpl = globalThis.fetch,
@@ -119,6 +122,7 @@ export function createKickListener({
   const inflight = new Set();
   const pending = new Set();
   const jobs = new Set();
+  const scorers = new Map();
   const abort = new AbortController();
   let cachedKey = null;
   let pendingKey = null;
@@ -250,12 +254,22 @@ export function createKickListener({
     const row = bySession.get(sessionId);
     if (!row) return { ok: true, stopped: false };
     bySession.delete(sessionId);
+    scorers.delete(sessionId);
     await unsubscribe(accessToken, row.subscriptionId);
     return { ok: true, stopped: true };
   }
 
   function listening(sessionId) {
     return bySession.has(sessionId);
+  }
+
+  function scorerFor(sessionId) {
+    let scorer = scorers.get(sessionId);
+    if (!scorer) {
+      scorer = createPeakScorer({ now });
+      scorers.set(sessionId, scorer);
+    }
+    return scorer;
   }
 
   function rowFor(channel, userId) {
@@ -298,6 +312,59 @@ export function createKickListener({
     return FAIL_TEXT;
   }
 
+  function startPeak(row, account, peak) {
+    if (!clips || typeof clips.savePanel !== "function" || typeof montage !== "function") return;
+    const job = (async () => {
+      const token = typeof bearerFor === "function" ? await bearerFor(row.sessionId) : "";
+      if (!token) return;
+      await publishPeak({
+        token,
+        channel: account.channel,
+        ownerId: account.userId,
+        score: peak.score,
+      });
+    })().catch(() => {
+      // The burst is already scored. Another moment can try after the cooldown.
+    });
+    jobs.add(job);
+    job.finally(() => jobs.delete(job));
+  }
+
+  async function publishPeak({ token, channel, ownerId, score }) {
+    let created;
+    try {
+      created = await clip({
+        fetchImpl,
+        accessToken: token,
+        channel,
+        delay: delay ?? undefined,
+        signal: abort.signal,
+      });
+    } catch {
+      return;
+    }
+    if (abort.signal.aborted || created?.code === "closed") return;
+    if (!created?.ok || typeof created.url !== "string" || !created.url.startsWith("https://kick.com/")) return;
+    try {
+      const stacked = await montage({
+        pageUrl: created.url,
+        fetchImpl,
+        signal: abort.signal,
+      });
+      if (!stacked?.ok || !Buffer.isBuffer(stacked.bytes)) return;
+      await clips.savePanel({
+        ownerId,
+        channel,
+        bytes: stacked.bytes,
+        layout: stacked.layout,
+        layoutNote: stacked.note,
+        score,
+      });
+    } catch {
+      // A failed stack is not listed on the panel.
+    }
+  }
+
   async function dispatch(rawBody, messageId) {
     let payload;
     try {
@@ -305,9 +372,6 @@ export function createKickListener({
     } catch {
       return { status: 204, remember: true };
     }
-    if (!isClipCommand(payload?.content)) return { status: 204, remember: true };
-    const sender = payload?.sender;
-    if (sender?.is_anonymous) return { status: 204, remember: true };
     const channel = normalizeName(typeof payload?.broadcaster?.channel_slug === "string" ? payload.broadcaster.channel_slug : "");
     if (!channel.ok) return { status: 204, remember: true };
     const row = rowFor(channel.value, payload?.broadcaster?.user_id);
@@ -316,6 +380,11 @@ export function createKickListener({
     if (!account?.channel || account.channel !== row.channel || String(account.userId) !== row.userId) {
       return { status: 204, remember: true };
     }
+    const peak = scorerFor(row.sessionId).note(payload);
+    if (peak) startPeak(row, account, peak);
+    if (!isClipCommand(payload?.content)) return { status: 204, remember: true };
+    const sender = payload?.sender;
+    if (sender?.is_anonymous) return { status: 204, remember: true };
     const decision = decideClip({
       platform: "kick",
       channel: account.channel,
@@ -415,6 +484,7 @@ export function createKickListener({
   function close() {
     abort.abort();
     bySession.clear();
+    scorers.clear();
     seen.clear();
     ready.clear();
     pending.clear();

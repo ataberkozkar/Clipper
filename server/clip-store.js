@@ -1,7 +1,8 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { CLIP_BEFORE_MS, CLIP_AFTER_MS, decideClip, LINK_TTL_MS } from "../src/clips.js";
+import { normalizeName } from "../src/accounts.js";
+import { CLIP_BEFORE_MS, CLIP_AFTER_MS, decideClip, LINK_TTL_MS, PANEL_TTL_MS } from "../src/clips.js";
 import { renderClipFile } from "../src/clip-file.js";
 
 export { renderClipFile };
@@ -191,6 +192,93 @@ export function createClipStore({
     };
   }
 
+  function ownerId(value) {
+    if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) return String(value);
+    if (typeof value === "string" && /^[1-9]\d{0,18}$/.test(value)) return value;
+    return "";
+  }
+
+  function panelItem(record) {
+    return {
+      id: record.id,
+      url: `/clips/${record.id}`,
+      filename: record.filename,
+      createdAt: record.createdAt,
+      expiresAt: record.expiresAt,
+      score: record.score,
+      channel: record.channel,
+    };
+  }
+
+  /**
+   * Stores one peak-chat Short for the Kick user id from OAuth.
+   * The file lasts {@link PANEL_TTL_MS}, one day, not the 30-minute !clip link.
+   */
+  async function savePanel(input) {
+    const owner = ownerId(input?.ownerId);
+    const channel = normalizeName(typeof input?.channel === "string" ? input.channel : "");
+    if (!owner || !channel.ok) return { ok: false, code: "owner", message: "Kanal bağlı değil." };
+    if (!looksLikeMp4(input?.bytes)) {
+      return { ok: false, code: "video", message: "Video dosyası yok." };
+    }
+
+    const id = await allocateId();
+    const createdAt = now();
+    const expiresAt = createdAt + PANEL_TTL_MS;
+    const layout = input?.layout === "fallback" || input?.layout === "face-only" ? input.layout : "detected";
+    const score = Number.isFinite(input?.score) ? Math.max(0, Math.round(input.score)) : 0;
+    const record = {
+      id,
+      kind: "panel",
+      platform: "kick",
+      channel: channel.value,
+      ownerId: owner,
+      user: channel.value,
+      mode: "everyone",
+      createdAt,
+      expiresAt,
+      ttlMs: PANEL_TTL_MS,
+      score,
+      beforeMs: CLIP_BEFORE_MS,
+      afterMs: CLIP_AFTER_MS,
+      video: true,
+      layout,
+      layoutNote: cleanGap(input?.layoutNote),
+      filename: `clipper-${id}.mp4`,
+    };
+    await fs.writeFile(metaPath(id), JSON.stringify(record), "utf8");
+    await fs.writeFile(mediaPath(id, true), input.bytes);
+    schedule(id, expiresAt);
+
+    return {
+      ok: true,
+      ...panelItem(record),
+      ttlMs: PANEL_TTL_MS,
+      ownerId: owner,
+    };
+  }
+
+  async function listPanel(owner) {
+    const id = ownerId(owner);
+    if (!id) return [];
+    await ensure();
+    let names = [];
+    try {
+      names = await fs.readdir(directory);
+    } catch {
+      return [];
+    }
+    const videos = [];
+    for (const name of names) {
+      if (!name.endsWith(".json")) continue;
+      const found = await read(name.slice(0, -".json".length));
+      if (!found || found.record.kind !== "panel" || found.record.ownerId !== id) continue;
+      videos.push(panelItem(found.record));
+    }
+    videos.sort((left, right) => right.createdAt - left.createdAt || (left.id < right.id ? 1 : -1));
+    return videos;
+  }
+
   async function recover() {
     await ensure();
     const names = await fs.readdir(directory);
@@ -214,5 +302,5 @@ export function createClipStore({
     for (const id of [...timers.keys()]) clearTimer(id);
   }
 
-  return { create, saveVideo, read, remove, recover, close };
+  return { create, saveVideo, savePanel, listPanel, read, remove, recover, close };
 }

@@ -16,6 +16,12 @@ export const CLIP_TOTAL_MS = CLIP_BEFORE_MS + CLIP_AFTER_MS;
  */
 export const LINK_TTL_MS = 30 * 60 * 1000;
 
+/**
+ * How long a peak-chat Short stays on the signed-in user's panel.
+ * The !clip download above stays 30 minutes. This one stays one day.
+ */
+export const PANEL_TTL_MS = 24 * 60 * 60 * 1000;
+
 const MESSAGES = {
   platform: "Platform yok.",
   disconnected: "Önce kanalı bağla.",
