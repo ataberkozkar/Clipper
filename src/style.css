@@ -299,8 +299,49 @@ p {
   width: min(720px, calc(100% - 40px));
 }
 
-.accounts .account-card + .account-card {
+.accounts .account-card + .account-card,
+.accounts .panel + .account-card {
   margin-top: 18px;
+}
+
+.panel {
+  margin-top: 28px;
+}
+
+.panel .lede {
+  max-width: 42ch;
+}
+
+.panel-empty {
+  margin-top: 14px;
+  color: var(--ink-soft);
+}
+
+.panel-list {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+}
+
+.panel-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.panel-list a {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.panel-list span {
+  color: var(--ink-soft);
+  font-family: var(--mono);
+  font-size: 0.82rem;
 }
 
 .hero-copy {

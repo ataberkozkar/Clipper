@@ -3,7 +3,7 @@ import http from "node:http";
 import test from "node:test";
 import { unconfiguredLabel } from "../src/auth-client.js";
 import { createAuthService } from "./auth.js";
-import { createAuthMiddleware } from "./auth-http.js";
+import { createAuthMiddleware, requestOrigin, sameSiteOrigin } from "./auth-http.js";
 
 const ENV = {
   GOOGLE_CLIENT_ID: "google-client",
@@ -55,7 +55,7 @@ function listen(middleware) {
   });
 }
 
-function request(port, method, pathname, { body, cookie, origin } = {}) {
+function request(port, method, pathname, { body, cookie, origin, host } = {}) {
   return new Promise((resolve, reject) => {
     const payload = body === undefined ? null : JSON.stringify(body);
     const headers = {};
@@ -65,6 +65,7 @@ function request(port, method, pathname, { body, cookie, origin } = {}) {
     }
     if (cookie) headers.Cookie = cookie;
     if (origin) headers.Origin = origin;
+    if (host) headers.Host = host;
     const req = http.request(
       { hostname: "127.0.0.1", port, path: pathname, method, headers },
       (res) => {
@@ -225,8 +226,15 @@ test("oauth links the profile channel and ignores a typed name", async () => {
   const origin = `http://127.0.0.1:${port}`;
   try {
     const kickEarly = await request(port, "GET", "/oauth/kick");
-    assert.equal(kickEarly.status, 401);
-    assert.equal(kickEarly.json.message, "Önce Google ile giriş yap");
+    assert.equal(kickEarly.status, 302);
+    assert.equal(new URL(kickEarly.location).origin, "https://id.kick.com");
+    assert.equal(kickEarly.location.includes("kick-secret-value"), false);
+    assert.equal(kickEarly.json, null);
+    assert.equal(calls.length, 0);
+
+    const twitchEarly = await request(port, "GET", "/api/auth/twitch/start");
+    assert.equal(twitchEarly.status, 401);
+    assert.equal(twitchEarly.json.message, "Önce Google ile giriş yap");
     assert.equal(calls.length, 0);
 
     const googleStart = await request(port, "GET", "/api/auth/google/start");
@@ -511,4 +519,135 @@ test("a different google account does not keep the previous channel", async () =
   assert.equal(secondDone.session.accounts.kick.channel, null);
   assert.equal(JSON.stringify(auth.publicView(secondDone.session)).includes("access-token-value"), false);
   auth.close();
+});
+
+test("the published host is the only extra origin", () => {
+  assert.equal(requestOrigin({ headers: { host: "clipper.apps.grok.bot" } }), "https://clipper.apps.grok.bot");
+  assert.equal(
+    requestOrigin({
+      headers: {
+        host: "internal",
+        "x-forwarded-host": "clipper.apps.grok.bot",
+        "x-forwarded-proto": "https",
+      },
+    }),
+    "https://clipper.apps.grok.bot",
+  );
+  assert.equal(requestOrigin({ headers: { host: "evil.example" } }), null);
+  assert.equal(
+    requestOrigin({
+      headers: { host: "clipper.apps.grok.bot", "x-forwarded-host": "evil.example", "x-forwarded-proto": "https" },
+    }),
+    "https://clipper.apps.grok.bot",
+  );
+  assert.equal(sameSiteOrigin("https://clipper.apps.grok.bot"), "https://clipper.apps.grok.bot");
+  assert.equal(sameSiteOrigin("http://clipper.apps.grok.bot"), "");
+  assert.equal(sameSiteOrigin("https://evil.example"), "");
+  assert.equal(sameSiteOrigin("http://127.0.0.1:5173"), "http://127.0.0.1:5173");
+});
+
+test("kick login without google connects the profile channel", async () => {
+  const ready = [];
+  const fetchImpl = async (url) => {
+    const target = String(url);
+    if (target.startsWith("https://id.kick.com/oauth/token")) {
+      return jsonResponse(200, {
+        access_token: "kick-access-token",
+        refresh_token: "kick-refresh-token",
+        expires_in: 7200,
+      });
+    }
+    if (target.startsWith("https://api.kick.com/public/v1/users")) {
+      return jsonResponse(200, { data: [{ user_id: 42, name: "berkanlol" }] });
+    }
+    if (target.startsWith("https://api.kick.com/public/v1/channels")) {
+      return jsonResponse(200, { data: [{ broadcaster_user_id: 42, slug: "Ada_Kick" }] });
+    }
+    throw new Error(target);
+  };
+  const auth = createAuthService({
+    env: ENV,
+    fetchImpl,
+    async onKickReady(info) {
+      ready.push(info);
+    },
+  });
+  const server = await listen(createAuthMiddleware(auth));
+  const port = server.address().port;
+  const origin = `http://127.0.0.1:${port}`;
+  try {
+    const started = await request(port, "GET", "/oauth/kick?channel=berkanlol");
+    assert.equal(started.status, 302);
+    const kickUrl = new URL(started.location);
+    assert.equal(kickUrl.searchParams.get("redirect_uri"), `${origin}/oauth/kick`);
+    assert.equal(started.location.includes("berkanlol"), false);
+    assert.equal(started.location.includes("kick-secret-value"), false);
+    assert.equal(started.cookie.length, 0);
+
+    const back = await request(
+      port,
+      "GET",
+      `/oauth/kick?code=kick-code&state=${encodeURIComponent(kickUrl.searchParams.get("state"))}&channel=berkanlol&oauth_channel=berkanlol`,
+    );
+    assert.equal(back.status, 302);
+    assert.match(back.location, /auth_linked=kick/);
+    assert.equal(back.location.includes("berkanlol"), false);
+    assertNoSecrets(back.location);
+    const cookie = sessionCookie(back.cookie);
+
+    const session = await request(port, "GET", "/api/auth/session", { cookie });
+    assert.equal(session.json.signedIn, true);
+    assert.equal(session.json.google, null);
+    assert.equal(session.json.accounts.kick.channel, "ada_kick");
+    assert.equal(session.json.accounts.kick.clipMode, "assigned");
+    assert.deepEqual(session.json.accounts.kick.assignees, []);
+    assertNoSecrets(session.json);
+    assert.equal(ready.length, 1);
+    assert.equal(ready[0].channel, "ada_kick");
+    assert.equal(ready[0].userId, "42");
+    assert.equal(ready[0].origin, origin);
+
+    const added = await request(port, "POST", "/api/auth/account", {
+      cookie,
+      origin,
+      body: { op: "add", platform: "kick", name: "@Mod_Efe", channel: "typed_other" },
+    });
+    assert.equal(added.status, 200);
+    assert.equal(added.json.signedIn, true);
+    assert.equal(added.json.google, null);
+    assert.deepEqual(added.json.accounts.kick.assignees, ["mod_efe"]);
+    assert.equal(added.json.accounts.kick.channel, "ada_kick");
+
+    const mode = await request(port, "POST", "/api/auth/account", {
+      cookie,
+      origin,
+      body: { op: "mode", platform: "kick", mode: "everyone", channel: "berkanlol" },
+    });
+    assert.equal(mode.json.accounts.kick.clipMode, "everyone");
+    assert.equal(mode.json.accounts.kick.channel, "ada_kick");
+
+    const typed = await request(port, "POST", "/api/auth/account", {
+      cookie,
+      origin,
+      body: { op: "connect", platform: "kick", channel: "berkanlol" },
+    });
+    assert.equal(typed.status, 400);
+    assert.equal(typed.json.channel, undefined);
+
+    const live = await request(port, "GET", "/oauth/kick", { host: "clipper.apps.grok.bot" });
+    assert.equal(live.status, 302);
+    assert.equal(new URL(live.location).searchParams.get("redirect_uri"), "https://clipper.apps.grok.bot/oauth/kick");
+    assert.equal(live.location.includes("kick-secret-value"), false);
+
+    const cut = await request(port, "POST", "/api/auth/account", {
+      cookie,
+      origin,
+      body: { op: "disconnect", platform: "kick" },
+    });
+    assert.equal(cut.json.signedIn, false);
+    assert.equal(cut.json.accounts.kick.channel, null);
+  } finally {
+    auth.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
 });

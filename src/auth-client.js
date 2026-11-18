@@ -36,11 +36,19 @@ export function cleanText(value, max = 120) {
 
 /**
  * What the connect button does.
- * An unconfigured platform never starts a login and never yields a channel.
+ * Kick signs in on its own. An unconfigured platform never starts a login
+ * and never yields a channel.
  */
 export function connectControl(platform, { configured = false, signedIn = false } = {}) {
   if (!configured) {
     return { disabled: true, state: "unconfigured", text: unconfiguredLabel(platform) };
+  }
+  if (platform === "kick") {
+    return {
+      disabled: false,
+      state: "ready",
+      text: signedIn ? READY.kick : "Kick ile giriş yap",
+    };
   }
   if (platform !== "google" && !signedIn) {
     return { disabled: true, state: "needs-google", text: NEEDS_GOOGLE };
@@ -58,30 +66,34 @@ export function offlineCopy(platform, control) {
     return "Önce Google ile giriş yap. Kanal adı yazmak bağlantı sayılmaz.";
   }
   if (platform === "google") {
-    return "Hesap için Google ile giriş yap. Kick bağlantısı bu hesaba yazılır.";
+    return "Google isteğe bağlı. Kick girişi kanalı kendi başına bağlar.";
   }
   return `${label} hesabınla giriş yap. Kanal, ${label} profilinden gelir.`;
 }
 
 /**
- * The page model. A channel counts only inside accounts, and only after
- * Google sign-in. A sibling channel, token, or typed name is ignored.
+ * The page model. A channel counts only inside accounts, and only when the
+ * server says this browser is signed in with Google or with Kick. A sibling
+ * channel, token, or typed name is ignored.
  */
 export function viewModel(payload) {
   const safe = payload && typeof payload === "object" ? payload : {};
   const name = cleanText(safe.google?.name);
   const email = cleanText(safe.google?.email, 254);
-  const signedIn = Boolean(safe.signedIn && safe.google && (name || email));
+  const googleOn = Boolean(safe.signedIn && safe.google && (name || email));
   const providers = {
     google: { configured: Boolean(safe.providers?.google?.configured) },
     kick: { configured: Boolean(safe.providers?.kick?.configured) },
     twitch: { configured: Boolean(safe.providers?.twitch?.configured) },
   };
+  const accounts = sanitizeState(safe.accounts);
+  const kickOn = Boolean(safe.signedIn && accounts.kick.channel);
+  const signedIn = googleOn || kickOn;
   return {
     signedIn,
-    google: signedIn ? { name, email } : null,
+    google: googleOn ? { name, email } : null,
     providers,
-    accounts: signedIn ? sanitizeState(safe.accounts) : emptyState(),
+    accounts: signedIn ? accounts : emptyState(),
   };
 }
 

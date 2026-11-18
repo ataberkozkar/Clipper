@@ -8,6 +8,7 @@ import {
   unconfiguredView,
   viewModel,
 } from "./auth-client.js";
+import { panelEntries } from "./panel.js";
 
 const RETURN_KEYS = ["auth_linked", "auth_error", "code", "state", "oauth_platform", "oauth_channel", "oauth_state"];
 
@@ -135,6 +136,17 @@ function assigneeItem(name) {
   return item;
 }
 
+function panelItem(entry) {
+  const item = document.createElement("li");
+  const link = document.createElement("a");
+  link.href = entry.url;
+  link.textContent = "Short’u aç";
+  const meta = document.createElement("span");
+  meta.textContent = `Yoğunluk ${entry.score}. 1 gün sonra silinir.`;
+  item.append(link, meta);
+  return item;
+}
+
 function setConnectButton(button, platform, view) {
   const control = connectControl(platform, {
     configured: Boolean(view.providers?.[platform]?.configured),
@@ -180,29 +192,42 @@ export function setupAccountLinking({ section, dialog, live, fetchImpl = globalT
     banner.textContent = message || "";
   }
 
+  function renderPanel(entries) {
+    const panel = section.querySelector("[data-panel]");
+    if (!panel) return;
+    const connected = Boolean(view.accounts?.kick?.channel);
+    const rows = connected && Array.isArray(entries) ? entries : [];
+    panel.hidden = !connected;
+    const list = panel.querySelector("[data-panel-list]");
+    const empty = panel.querySelector("[data-panel-empty]");
+    if (empty) empty.hidden = rows.length > 0;
+    if (list) list.replaceChildren(...rows.map(panelItem));
+  }
+
   function render() {
     const signedIn = Boolean(view.signedIn);
+    const googleOn = Boolean(view.google);
     section.dataset.signedIn = signedIn ? "true" : "false";
     section.dataset.auth = "ready";
     section.removeAttribute("aria-busy");
 
     if (googleCard) {
-      googleCard.dataset.signedIn = signedIn ? "true" : "false";
-      googleCard.querySelector("[data-google-pill]").classList.toggle("is-on", signedIn);
-      googleCard.querySelector("[data-google-pill-text]").textContent = signedIn ? "giriş yapıldı" : "oturum yok";
+      googleCard.dataset.signedIn = googleOn ? "true" : "false";
+      googleCard.querySelector("[data-google-pill]").classList.toggle("is-on", googleOn);
+      googleCard.querySelector("[data-google-pill-text]").textContent = googleOn ? "giriş yapıldı" : "oturum yok";
       const offline = googleCard.querySelector("[data-google-offline]");
-      offline.hidden = signedIn;
+      offline.hidden = googleOn;
       const googleControl = setConnectButton(googleCard.querySelector("[data-google-connect]"), "google", view);
-      if (!signedIn) offline.textContent = offlineCopy("google", googleControl);
+      if (!googleOn) offline.textContent = offlineCopy("google", googleControl);
       const line = googleCard.querySelector("[data-google-line]");
-      line.hidden = !signedIn;
+      line.hidden = !googleOn;
       googleCard.querySelector("[data-google-name]").textContent = view.google?.name || "";
       const email = googleCard.querySelector("[data-google-email]");
       const emailText = view.google?.email || "";
-      email.hidden = !signedIn || !emailText;
+      email.hidden = !googleOn || !emailText;
       email.textContent = emailText;
-      googleCard.querySelector("[data-google-connect]").hidden = signedIn;
-      googleCard.querySelector("[data-google-logout]").hidden = !signedIn;
+      googleCard.querySelector("[data-google-connect]").hidden = googleOn;
+      googleCard.querySelector("[data-google-logout]").hidden = !googleOn;
     }
 
     for (const [platform, card] of Object.entries(cards)) {
@@ -248,6 +273,7 @@ export function setupAccountLinking({ section, dialog, live, fetchImpl = globalT
       card.querySelector("[data-empty]").hidden = account.assignees.length > 0;
       card.querySelector("[data-error]").textContent = cardErrors[platform] ?? "";
     }
+    if (!view.accounts?.kick?.channel) renderPanel([]);
   }
 
   async function readSession() {
@@ -261,6 +287,17 @@ export function setupAccountLinking({ section, dialog, live, fetchImpl = globalT
     return viewModel(payload);
   }
 
+  async function readPanel() {
+    const response = await fetchImpl(apiUrl("api/panel"), {
+      headers: { Accept: "application/json" },
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+    const payload = await response.json();
+    if (!response.ok || !payload?.ok) return [];
+    return panelEntries(payload.videos);
+  }
+
   async function refresh() {
     try {
       view = await readSession();
@@ -268,6 +305,15 @@ export function setupAccountLinking({ section, dialog, live, fetchImpl = globalT
       view = unconfiguredView();
     }
     render();
+    let entries = [];
+    if (view.accounts?.kick?.channel) {
+      try {
+        entries = await readPanel();
+      } catch {
+        entries = [];
+      }
+    }
+    renderPanel(entries);
     return view;
   }
 
@@ -293,7 +339,7 @@ export function setupAccountLinking({ section, dialog, live, fetchImpl = globalT
     }
     if (response.status === 401) {
       await refresh();
-      return { ok: false, message: payload?.message || "Önce Google ile giriş yap." };
+      return { ok: false, message: payload?.message || "Önce Kick ile giriş yap." };
     }
     if (!response.ok || !payload?.ok) {
       return { ok: false, message: payload?.message || "Kayıt yazılamadı." };

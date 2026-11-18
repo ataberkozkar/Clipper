@@ -8,6 +8,7 @@ import { createKickListener, createKickMiddleware } from "./kick-chat.js";
 import { stackKickClip } from "./montage.js";
 
 const CLIP_PATH = /\/clips\/([a-f0-9]{16,64})$/;
+const PANEL_PATH = /^(?:\/[^/]+)?\/api\/panel$/;
 
 function apiPrefix(pathname) {
   if (pathname === "/api/clips") return "/";
@@ -61,16 +62,45 @@ function statusFor(code) {
 
 export function createClipMiddleware(store, options = {}) {
   const accountFor = typeof options.accountFor === "function" ? options.accountFor : () => emptyState();
+  const panelFor = typeof options.panelFor === "function" ? options.panelFor : async () => null;
   return function clipMiddleware(req, res, next) {
-    handle(store, accountFor, req, res, next).catch(() => {
+    handle(store, accountFor, panelFor, req, res, next).catch(() => {
       if (res.headersSent || res.writableEnded) return;
       sendJson(res, 500, { ok: false, code: "error", message: "Klip sunucusu hata verdi." });
     });
   };
 }
 
-async function handle(store, accountFor, req, res, next) {
+function panelOwner(value) {
+  const id = value && (typeof value.ownerId === "string" || typeof value.ownerId === "number")
+    ? String(value.ownerId)
+    : "";
+  return /^[1-9]\d{0,18}$/.test(id) ? id : "";
+}
+
+async function handle(store, accountFor, panelFor, req, res, next) {
   const url = new URL(req.url ?? "/", "http://127.0.0.1");
+
+  if (PANEL_PATH.test(url.pathname)) {
+    if (req.method !== "GET") {
+      sendJson(res, 405, { ok: false, code: "method", message: "Bu istek yok." });
+      return;
+    }
+    let owner = null;
+    try {
+      owner = await panelFor(req);
+    } catch {
+      owner = null;
+    }
+    const ownerId = panelOwner(owner);
+    if (!ownerId) {
+      sendJson(res, 401, { ok: false, code: "kick", message: "Önce Kick ile giriş yap." });
+      return;
+    }
+    const videos = await store.listPanel(ownerId);
+    sendJson(res, 200, { ok: true, videos });
+    return;
+  }
 
   const prefix = req.method === "POST" ? apiPrefix(url.pathname) : null;
   if (prefix) {
@@ -187,6 +217,11 @@ function mount(server) {
     accountFor(req) {
       const session = auth.sessionFromId(readCookie(req.headers.cookie, SESSION_COOKIE));
       return auth.publicView(session).accounts;
+    },
+    panelFor(req) {
+      const session = auth.sessionFromId(readCookie(req.headers.cookie, SESSION_COOKIE));
+      const account = session ? auth.kickAccount(session.id) : null;
+      return account?.userId ? { ownerId: account.userId } : null;
     },
   }));
   server.httpServer?.once("close", () => {

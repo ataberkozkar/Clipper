@@ -20,15 +20,21 @@ test("unconfigured connect buttons name the platform and do not start a login", 
   }
 });
 
-test("Kick and Twitch wait for Google, then offer that platform's login", () => {
-  const needsGoogle = connectControl("kick", { configured: true, signedIn: false });
-  assert.equal(needsGoogle.disabled, true);
-  assert.equal(needsGoogle.state, "needs-google");
-  assert.equal(needsGoogle.text, "Önce Google ile giriş yap");
-
-  const kick = connectControl("kick", { configured: true, signedIn: true });
+test("Kick signs in without Google, and Twitch still waits", () => {
+  const kick = connectControl("kick", { configured: true, signedIn: false });
   assert.equal(kick.disabled, false);
-  assert.equal(kick.text, "Kick ile bağlan");
+  assert.equal(kick.state, "ready");
+  assert.equal(kick.text, "Kick ile giriş yap");
+
+  const kickAgain = connectControl("kick", { configured: true, signedIn: true });
+  assert.equal(kickAgain.disabled, false);
+  assert.equal(kickAgain.text, "Kick ile bağlan");
+
+  const twitchWaiting = connectControl("twitch", { configured: true, signedIn: false });
+  assert.equal(twitchWaiting.disabled, true);
+  assert.equal(twitchWaiting.state, "needs-google");
+  assert.equal(twitchWaiting.text, "Önce Google ile giriş yap");
+
   const twitch = connectControl("twitch", { configured: true, signedIn: true });
   assert.equal(twitch.text, "Twitch ile bağlan");
   const google = connectControl("google", { configured: true, signedIn: false });
@@ -102,6 +108,46 @@ test("return params ignore a channel query and unknown provider errors", () => {
   assert.equal(readReturn(failed).error, "exchange");
   assert.equal(authErrorMessage(readReturn(failed).error).includes("berkanlol"), false);
   assert.equal(authErrorMessage("profile"), "Profil okunamadı. Kanal bağlanmadı.");
+});
+
+test("kick login without google keeps the profile channel and drops tokens", () => {
+  const view = viewModel({
+    ok: true,
+    signedIn: true,
+    google: null,
+    providers: {
+      google: { configured: true },
+      kick: { configured: true },
+      twitch: { configured: false },
+    },
+    channel: "typed_name",
+    access_token: "invented-token",
+    accounts: {
+      kick: { channel: "Ada_Kick", assignees: ["Efe"], clipMode: "everyone", access_token: "invented-token" },
+      twitch: { channel: "no spaces" },
+    },
+  });
+  assert.equal(view.signedIn, true);
+  assert.equal(view.google, null);
+  assert.equal(view.accounts.kick.channel, "ada_kick");
+  assert.deepEqual(view.accounts.kick.assignees, ["efe"]);
+  assert.equal(view.accounts.kick.clipMode, "everyone");
+  assert.equal(view.accounts.twitch.channel, null);
+  assert.equal(JSON.stringify(view).includes("invented-token"), false);
+  assert.equal(JSON.stringify(view).includes("typed_name"), false);
+});
+
+test("a signed-in flag without a profile channel is not a connection", () => {
+  const view = viewModel({
+    signedIn: true,
+    google: null,
+    channel: "berkanlol",
+    accounts: { kick: { channel: "not a name", assignees: ["efe"] } },
+  });
+  assert.equal(view.signedIn, false);
+  assert.equal(view.google, null);
+  assert.equal(view.accounts.kick.channel, null);
+  assert.deepEqual(view.accounts.kick.assignees, []);
 });
 
 test("account edits cannot smuggle a channel name", () => {

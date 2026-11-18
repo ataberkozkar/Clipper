@@ -6,7 +6,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { CLIP_AFTER_MS, CLIP_BEFORE_MS, LINK_TTL_MS } from "../src/clips.js";
+import { CLIP_AFTER_MS, CLIP_BEFORE_MS, LINK_TTL_MS, PANEL_TTL_MS } from "../src/clips.js";
 import { createAuthService } from "./auth.js";
 import { createClipStore } from "./clip-store.js";
 import { createKickListener, createKickMiddleware, isClipCommand, parseKickPublicKey } from "./kick-chat.js";
@@ -41,8 +41,8 @@ function signBody(messageId, timestamp, raw) {
   return sign("sha256", payload, privateKey).toString("base64");
 }
 
-function eventBody({ user, slug = "ada_kick", userId = 42, content = "!clip" }) {
-  return JSON.stringify({
+function eventBody({ user, slug = "ada_kick", userId = 42, content = "!clip", emotes }) {
+  const body = {
     message_id: "chat-message-1",
     broadcaster: {
       is_anonymous: false,
@@ -57,7 +57,9 @@ function eventBody({ user, slug = "ada_kick", userId = 42, content = "!clip" }) 
       channel_slug: user,
     },
     content,
-  });
+  };
+  if (emotes) body.emotes = emotes;
+  return JSON.stringify(body);
 }
 
 function listen(middleware) {
@@ -591,5 +593,145 @@ test("oauth starts the listener and a typed name does not", async () => {
   } finally {
     listener.close();
     auth.close();
+  }
+});
+
+test("a chat burst saves a one-day vertical short and does not post it in chat", async () => {
+  const calls = [];
+  const order = [];
+  let now = 1_700_000_000_000;
+  const clipId = "clip_01M7NY93KEKR2FRKCAMJJE8HT5";
+  const videoId = "01a1eb77-7548-7eb2-b09e-8ff7f882ce76";
+  const media = "https://example.invalid/secret.m3u8";
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "clipper-peak-"));
+  const video = Buffer.alloc(20);
+  video.writeUInt32BE(20, 0);
+  video.write("ftyp", 4, "ascii");
+  video.write("isom", 8, "ascii");
+  const store = createClipStore({
+    directory,
+    now: () => now,
+    createId: () => "abc123abc123abcd",
+  });
+  const emotes = [{ emote_id: "37226", positions: [{ s: 0, e: 3 }, { s: 5, e: 8 }] }];
+  const listener = createKickListener({
+    publicKey,
+    now: () => now,
+    delay: async (ms) => {
+      order.push(`wait:${ms}`);
+    },
+    fetchImpl: async (url, options = {}) => {
+      const method = options.method || "GET";
+      const target = String(url);
+      order.push(`${method} ${target}`);
+      calls.push({ url: target, method, body: options.body ? String(options.body) : "" });
+      if (target.startsWith("https://api.kick.com/public/v1/events/subscriptions") && method === "POST") {
+        return jsonResponse(200, {
+          data: [{ name: "chat.message.sent", version: 1, subscription_id: "01HZ8X9K2M4N6P8Q0R2S4T6V8W", error: "" }],
+        });
+      }
+      if (target === "https://kick.com/api/v2/channels/ada_kick/info") {
+        return jsonResponse(200, {
+          slug: "ada_kick",
+          playback_url: media,
+          livestream: { is_live: true, vod_id: videoId, session_title: "yayin" },
+        });
+      }
+      if (target === "https://web.kick.com/api/v1/clips" && method === "POST") {
+        return jsonResponse(200, { data: { id: clipId, source_duration: 600, preview_url: media } });
+      }
+      if (target === `https://web.kick.com/api/v1/clips/${clipId}/finalize` && method === "POST") {
+        return jsonResponse(200, { data: { id: clipId, title: "yayin" } });
+      }
+      throw new Error(`unexpected ${method} ${target}`);
+    },
+    accountFor: () => ({
+      channel: "ada_kick",
+      userId: "42",
+      mode: "assigned",
+      assignees: ["mod_efe"],
+    }),
+    bearerFor: async () => "kick-user-access",
+    clips: store,
+    montage: async ({ pageUrl }) => {
+      order.push("montage");
+      assert.equal(pageUrl, `https://kick.com/ada_kick/clips/${clipId}`);
+      return { ok: true, bytes: video, layout: "detected", note: "bulundu" };
+    },
+  });
+  try {
+    const started = await listener.start({
+      sessionId: "s1",
+      channel: "ada_kick",
+      userId: "42",
+      origin: "http://127.0.0.1:5173",
+    });
+    assert.equal(started.started, true);
+
+    const timestamp = new Date(now).toISOString();
+    for (let i = 0; i < 4; i += 1) {
+      const raw = eventBody({ user: "fan_one", content: "vay be", emotes });
+      const messageId = `PEAKMSG2M4N6P8Q0R2S4T6V${String(i).padStart(2, "0")}`;
+      const result = await listener.receive({
+        rawBody: Buffer.from(raw),
+        headers: {
+          messageId,
+          timestamp,
+          signature: signBody(messageId, timestamp, raw),
+          type: "chat.message.sent",
+          version: "1",
+        },
+      });
+      assert.equal(result.status, 204);
+    }
+    await listener.settled();
+
+    const typed = eventBody({ user: "fan_one", slug: "typed_name", content: "vay be", emotes });
+    const typedId = "PEAKMSG2M4N6P8Q0R2S4T6V99";
+    const ignored = await listener.receive({
+      rawBody: Buffer.from(typed),
+      headers: {
+        messageId: typedId,
+        timestamp,
+        signature: signBody(typedId, timestamp, typed),
+        type: "chat.message.sent",
+        version: "1",
+      },
+    });
+    assert.equal(ignored.status, 204);
+    await listener.settled();
+
+    const clips = calls.filter((call) => call.url === "https://web.kick.com/api/v1/clips");
+    assert.equal(clips.length, 1);
+    assert.equal(calls.some((call) => call.url.startsWith("https://api.kick.com/public/v1/chat")), false);
+    assert.equal(calls.some((call) => call.url === media || call.url.includes("playback") || call.url.includes("m3u8")), false);
+    const finalize = calls.find((call) => call.url.endsWith("/finalize"));
+    assert.deepEqual(JSON.parse(finalize.body), { title: "yayin", trim_duration: 180, trim_start: 420 });
+    const waited = order.indexOf("wait:90000");
+    const opened = order.findIndex((step) => step.startsWith("POST https://web.kick.com/api/v1/clips"));
+    assert.equal(waited > -1 && waited < opened, true);
+    assert.equal(order.includes("montage"), true);
+
+    const saved = await store.read("abc123abc123abcd");
+    assert.equal(saved.record.kind, "panel");
+    assert.equal(saved.record.ownerId, "42");
+    assert.equal(saved.record.channel, "ada_kick");
+    assert.equal(saved.record.user, "ada_kick");
+    assert.notEqual(saved.record.user, "fan_one");
+    assert.equal(saved.record.score, 20);
+    assert.equal(saved.record.expiresAt - saved.record.createdAt, PANEL_TTL_MS);
+    assert.equal(saved.body.subarray(4, 8).toString("ascii"), "ftyp");
+    assert.equal((await store.listPanel("42")).length, 1);
+    assert.equal((await store.listPanel("99")).length, 0);
+
+    now += LINK_TTL_MS;
+    assert.ok(await store.read("abc123abc123abcd"));
+    now += PANEL_TTL_MS - LINK_TTL_MS;
+    assert.equal(await store.read("abc123abc123abcd"), null);
+  } finally {
+    await listener.settled();
+    listener.close();
+    store.close();
+    await fs.rm(directory, { recursive: true, force: true });
   }
 });

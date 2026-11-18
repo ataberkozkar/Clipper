@@ -28,7 +28,8 @@
             <p class="lede">
               Moderatör sohbete !clip yazar. Bot bekler. Kick’in kendi klibi,
               komuttan 90 saniye önce ve 90 saniye sonra kesilir. Ekran üstte,
-              kamera altta durur.
+              kamera altta durur. Sohbet bir anda coşunca o anın Short’u
+              panelde durur ve bir gün sonra silinir.
             </p>
           </div>
           <figure class="stack-figure">
@@ -45,34 +46,11 @@
       <section class="accounts" id="hesaplar" aria-labelledby="hesaplar-title" data-signed-in="false" data-auth="loading" aria-busy="true">
         <div class="wrap">
           <p class="kicker">Hesap</p>
-          <h2 id="hesaplar-title">Giriş yap.</h2>
+          <h2 id="hesaplar-title">Kick ile giriş yap.</h2>
           <p class="lede">
-            Google ile hesap aç. Kick hesabınla kanalı bağla. Kanal adı yazmak bağlantı sayılmaz.
+            Kick hesabınla giriş yap. Kanal, Kick oturumundan gelir. Kanal adı yazmak bağlantı sayılmaz.
           </p>
           <p class="persist-warning" data-auth-banner hidden></p>
-
-          <article class="account-card identity-card" data-google data-signed-in="false" aria-labelledby="google-title">
-            <div class="account-top">
-              <span class="num">hesap</span>
-              <p class="status-pill" data-google-pill>
-                <span class="sr-only">Hesap durumu: </span>
-                <span data-google-pill-text>kontrol</span>
-              </p>
-            </div>
-            <h3 id="google-title">Google</h3>
-            <p class="account-offline" data-google-offline>
-              Hesap durumu kontrol ediliyor.
-            </p>
-            <p class="account-channel" data-google-line hidden>
-              <span>hesap</span>
-              <strong data-google-name></strong>
-            </p>
-            <p class="account-email" data-google-email hidden></p>
-            <div class="account-actions">
-              <button class="btn" type="button" data-google-connect disabled data-connect-state="loading">Kontrol ediliyor</button>
-              <button class="btn" type="button" data-google-logout hidden>Çıkış yap</button>
-            </div>
-          </article>
 
           <article class="account-card" data-platform="kick" data-connected="false" aria-labelledby="kick-title">
             <div class="account-top">
@@ -134,6 +112,37 @@
                 Sohbetteki herkes !clip yazabilir. Atanan kişiler listesi durur; belirli kişilere dönünce yine kullanılır.
               </p>
             </form>
+          </article>
+
+          <div class="panel" data-panel hidden aria-labelledby="kisa-title">
+            <p class="kicker">Panel</p>
+            <h2 id="kisa-title">Kısa videolar</h2>
+            <p class="lede">Sohbetin en yoğun anı burada durur. Bir gün sonra silinir.</p>
+            <p class="panel-empty" data-panel-empty>Henüz kısa video yok.</p>
+            <ul class="panel-list" data-panel-list></ul>
+          </div>
+
+          <article class="account-card identity-card" data-google data-signed-in="false" aria-labelledby="google-title">
+            <div class="account-top">
+              <span class="num">hesap</span>
+              <p class="status-pill" data-google-pill>
+                <span class="sr-only">Hesap durumu: </span>
+                <span data-google-pill-text>kontrol</span>
+              </p>
+            </div>
+            <h3 id="google-title">Google</h3>
+            <p class="account-offline" data-google-offline>
+              Google isteğe bağlı. Kick girişi kanalı bağlar.
+            </p>
+            <p class="account-channel" data-google-line hidden>
+              <span>hesap</span>
+              <strong data-google-name></strong>
+            </p>
+            <p class="account-email" data-google-email hidden></p>
+            <div class="account-actions">
+              <button class="btn" type="button" data-google-connect disabled data-connect-state="loading">Kontrol ediliyor</button>
+              <button class="btn" type="button" data-google-logout hidden>Çıkış yap</button>
+            </div>
           </article>
         </div>
       </section>
