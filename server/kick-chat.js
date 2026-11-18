@@ -3,6 +3,7 @@ import { normalizeName } from "../src/accounts.js";
 import { CLIP_AFTER_MS, CLIP_BEFORE_MS, decideClip } from "../src/clips.js";
 import { sameSiteOrigin } from "./auth-http.js";
 import { createKickClip } from "./kick-clip.js";
+import { stackKickClip } from "./montage.js";
 
 const SUBSCRIPTIONS = "https://api.kick.com/public/v1/events/subscriptions";
 const CHAT = "https://api.kick.com/public/v1/chat";
@@ -15,11 +16,21 @@ const SEEN_LIMIT = 2_000;
 const KEY_TTL_MS = 60 * 60 * 1000;
 
 const DENIED_TEXT = "Bu sohbette !clip yalnızca atanan kişilerde.";
-const READY_TEXT = `Kick klip hazır. ${CLIP_BEFORE_MS / 1000} saniye önce, ${CLIP_AFTER_MS / 1000} saniye sonra: `;
+const WINDOW_TEXT = `Kick klip hazır. ${CLIP_BEFORE_MS / 1000} saniye önce, ${CLIP_AFTER_MS / 1000} saniye sonra.`;
 const OFFLINE_TEXT = "Kanal yayında değil, klip yok.";
 const RATE_TEXT = "Kick klip sınırı. Biraz sonra tekrar dene.";
 const FAIL_TEXT = "Kick klip oluşturamadı.";
 const READY_LIMIT = 100;
+
+const DOWNLOAD_URL = /^https?:\/\/[^ ]+\/clips\/[a-f0-9]{16,64}$/;
+
+/** Chat line for a finished Kick clip and, when the file exists, the vertical download. */
+export function verticalClipMessage({ kickUrl, downloadUrl }) {
+  if (typeof downloadUrl === "string" && DOWNLOAD_URL.test(downloadUrl)) {
+    return `${WINDOW_TEXT} Ekran üstte, kamera altta. ${kickUrl} ${downloadUrl}`;
+  }
+  return `${WINDOW_TEXT} ${kickUrl}`;
+}
 
 export function isClipCommand(content) {
   if (typeof content !== "string") return false;
@@ -87,9 +98,9 @@ async function requestJson(fetchImpl, url, options) {
 
 /**
  * Listens to Kick chat for one OAuth-connected channel and posts Kick's own
- * clip link back. A typed channel name never starts it. Webhook signatures
- * use Kick's public key. The clip is created by Kick; this server does not
- * record or download the stream.
+ * clip link back, then stacks that clip and posts the file on this site.
+ * A typed channel name never starts it. Webhook signatures use Kick's public
+ * key. The live stream is not recorded. The download is Kick's finished clip.
  */
 export function createKickListener({
   fetchImpl = globalThis.fetch,
@@ -98,6 +109,8 @@ export function createKickListener({
   bearerFor,
   accountFor,
   clip = createKickClip,
+  montage = stackKickClip,
+  clips = null,
   delay = null,
 } = {}) {
   const bySession = new Map();
@@ -327,14 +340,21 @@ export function createKickListener({
       return { status: 204, remember: true };
     }
     pending.add(messageId);
-    const job = publishClip(token, account.channel, messageId)
-      .finally(() => pending.delete(messageId));
+    const job = publishClip({
+      token,
+      channel: account.channel,
+      user: decision.user,
+      mode: decision.mode,
+      assignees: decision.assignees,
+      origin: row.origin,
+      messageId,
+    }).finally(() => pending.delete(messageId));
     jobs.add(job);
     job.finally(() => jobs.delete(job));
     return { status: 204, remember: false };
   }
 
-  async function publishClip(token, channel, messageId) {
+  async function publishClip({ token, channel, user, mode, assignees, origin, messageId }) {
     let created;
     try {
       created = await clip({
@@ -353,7 +373,32 @@ export function createKickListener({
       if (posted) remember(messageId);
       return;
     }
-    const content = `${READY_TEXT}${created.url}`;
+    let downloadUrl = "";
+    if (clips && typeof montage === "function") {
+      try {
+        const stacked = await montage({
+          pageUrl: created.url,
+          fetchImpl,
+          signal: abort.signal,
+        });
+        if (stacked?.ok && Buffer.isBuffer(stacked.bytes)) {
+          const saved = await clips.saveVideo({
+            platform: "kick",
+            channel,
+            user,
+            mode,
+            assignees,
+            bytes: stacked.bytes,
+            layout: stacked.layout,
+            layoutNote: stacked.note,
+          });
+          if (saved?.ok) downloadUrl = `${origin}/clips/${saved.id}`;
+        }
+      } catch {
+        downloadUrl = "";
+      }
+    }
+    const content = verticalClipMessage({ kickUrl: created.url, downloadUrl });
     const posted = await postChat(token, content).catch(() => false);
     if (!posted) {
       hold(messageId, content);

@@ -6,7 +6,7 @@
     <title>Clipper — canlı yayın klip botu</title>
     <meta
       name="description"
-      content="Clipper; Kick, Twitch ve YouTube canlı yayınlarında !clip komutuyla kesit alır. Klip, komuttan 90 saniye önce başlar ve 90 saniye sonra biter. Dosya bu sitede 30 dakika indirilebilir."
+      content="Clipper; Kick, Twitch ve YouTube canlı yayınlarında !clip komutuyla kesit alır. Klip, komuttan 90 saniye önce başlar ve 90 saniye sonra biter. Dikey dosyada ekran üstte, kamera altta durur. Dosya bu sitede 30 dakika indirilebilir."
     />
     <meta name="theme-color" content="#efe6d6" />
     <meta name="google" content="notranslate" />
@@ -59,7 +59,8 @@
             <p>
               Yayıncı kimin yazacağını seçer. Clipper, komuttan 90 saniye
               öncesini ve 90 saniye sonrasını keser. Toplam 180 saniyelik
-              tek klip. Bot bağlantıyı bu siteden bırakır.
+              tek klip. Dikey dosyada ekran üstte, kamera altta durur.
+              Bot bağlantıyı bu siteden bırakır.
             </p>
             <div class="actions">
               <a class="btn btn-signal" href="#pencere">Pencereyi gör</a>
@@ -144,8 +145,8 @@
           <h2>Dört adım, hepsi sohbette.</h2>
           <p class="lede">
             Yayıncı oyundan çıkmaz ve kimin !clip yazacağını seçer. Clipper
-            pencereyi kilitler. Bot sohbete bu siteden bir indirme bağlantısı
-            bırakır.
+            pencereyi kilitler, Kick klibini indirir ve dikey dosyayı istifler:
+            ekran üstte, kamera altta. Bot sohbete iki bağlantı bırakır.
           </p>
           <p class="formula" aria-label="Eksi 90 saniye artı komut artı 90 saniye, 180 saniye">
             <span>−90 sn</span>
@@ -221,9 +222,9 @@
                 <span class="step-copy">
                   <strong>Bağlantı düşer</strong>
                   <span class="step-body">
-                    Bot sohbete bu sitenin adresinden bir bağlantı yazar. Dosya
-                    30 dakika indirilebilir. Süre dolunca silinir ve bağlantı
-                    çalışmaz.
+                    Bot sohbete Kick sayfasını ve bu siteden dikey dosyayı yazar.
+                    Ekran üstte, kamera altta. Dosya 30 dakika indirilebilir.
+                    Süre dolunca silinir ve bağlantı çalışmaz.
                   </span>
                 </span>
               </button>
@@ -265,7 +266,7 @@
 
               <div class="chat-panel" data-step="4">
                 <p class="msg"><span class="who who-bot">Clipper</span><span>klip hazır</span></p>
-                <p class="msg"><span class="who who-bot">Clipper</span><span>dosya bu sitede</span></p>
+                <p class="msg"><span class="who who-bot">Clipper</span><span>ekran üstte, kamera altta</span></p>
                 <p class="msg"><span class="who who-bot">Clipper</span><span>30 dakika, sonra silinir</span></p>
                 <p class="chat-status">bağlantı</p>
               </div>
@@ -527,7 +528,8 @@
               <p class="demo-note">
                 Gerçek bir Kick veya Twitch sohbeti yok. Düğme, yazdığın kullanıcı
                 adıyla !clip dener. Kanal ancak o platformun oturumundan bağlanır.
-                Ad yazmak kanalı bağlamaz. Dosya bir video değildir.
+                Ad yazmak kanalı bağlamaz. Dosya bir video değildir. Kick
+                sohbetindeki dikey dosya ayrıdır: ekran üstte, kamera altta.
               </p>
             </form>
 
@@ -553,10 +555,11 @@
           <div class="formats-head">
             <h2>Aynı pencere, üç kadraj.</h2>
             <p>
-              Kısa dikey videolar için YouTube Shorts ve TikTok. Yayın kaydına
-              daha yakın duran iş için normal, yatay YouTube videosu. Süre aynı
-              kalır: komuttan 90 saniye önce, 90 saniye sonra. İndirilen dosya
-              30 dakika bu sitede kalır.
+              Kısa dikey videolar YouTube Shorts, TikTok ve Reels içindir.
+              Dosya 1080×1920 olur: ekran üstte, kamera altta, ikisi de kendi
+              yarısını doldurur. Kick sayfası yatay klip olarak kalır. Süre
+              aynı kalır: komuttan 90 saniye önce, 90 saniye sonra. İndirilen
+              dosya 30 dakika bu sitede kalır.
             </p>
           </div>
 
@@ -564,17 +567,15 @@
             <figure class="device device-shorts">
               <div class="phone">
                 <div class="screen screen-tall screen-warm">
-                  <div class="safe">
-                    <span>−1:30</span>
-                    <strong>!clip</strong>
-                    <span>+1:30</span>
+                  <div class="stack">
+                    <div class="stack-screen">ekran</div>
+                    <div class="stack-cam">kamera</div>
                   </div>
-                  <i class="progress" aria-hidden="true"></i>
                 </div>
               </div>
               <figcaption>
                 <strong>YouTube Shorts</strong>
-                <span>dikey kadraj</span>
+                <span>ekran üstte, kamera altta</span>
               </figcaption>
             </figure>
 
@@ -602,17 +603,15 @@
             <figure class="device device-tiktok">
               <div class="phone phone-tall">
                 <div class="screen screen-tall screen-cool">
-                  <div class="safe">
-                    <span>−1:30</span>
-                    <strong>!clip</strong>
-                    <span>+1:30</span>
+                  <div class="stack">
+                    <div class="stack-screen">ekran</div>
+                    <div class="stack-cam">kamera</div>
                   </div>
-                  <span class="rail" aria-hidden="true"><i></i><i></i><i></i></span>
                 </div>
               </div>
               <figcaption>
                 <strong>TikTok</strong>
-                <span>dikey kadraj</span>
+                <span>ekran üstte, kamera altta</span>
               </figcaption>
             </figure>
           </div>

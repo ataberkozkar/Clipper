@@ -886,6 +886,44 @@ p {
 .screen-warm { background: #3a2418; }
 .screen-cool { background: #142824; }
 
+.stack {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.stack-screen,
+.stack-cam {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.stack-screen {
+  background: #3d2b16;
+  color: #f0d7a2;
+}
+
+.stack-cam {
+  background: #d63a12;
+  color: #fff6f1;
+}
+
+.screen-cool .stack-screen {
+  background: #123e36;
+  color: #d7fff4;
+}
+
+.screen-cool .stack-cam {
+  background: #efe6d6;
+  color: #142824;
+}
+
 .safe {
   position: absolute;
   inset: 18px 16px;

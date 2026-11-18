@@ -26,11 +26,12 @@ export function createClipStore({
   if (!directory) throw new Error("clip store needs a directory");
   const timers = new Map();
 
-  function paths(id) {
-    return {
-      file: path.join(directory, `${id}.txt`),
-      meta: path.join(directory, `${id}.json`),
-    };
+  function metaPath(id) {
+    return path.join(directory, `${id}.json`);
+  }
+
+  function mediaPath(id, video) {
+    return path.join(directory, `${id}.${video ? "mp4" : "txt"}`);
   }
 
   async function ensure() {
@@ -47,9 +48,9 @@ export function createClipStore({
   async function remove(id) {
     clearTimer(id);
     if (!ID_PATTERN.test(id)) return;
-    const { file, meta } = paths(id);
-    await fs.rm(file, { force: true });
-    await fs.rm(meta, { force: true });
+    await fs.rm(mediaPath(id, false), { force: true });
+    await fs.rm(mediaPath(id, true), { force: true });
+    await fs.rm(metaPath(id), { force: true });
   }
 
   function schedule(id, expiresAt) {
@@ -64,10 +65,9 @@ export function createClipStore({
 
   async function read(id) {
     if (!ID_PATTERN.test(id)) return null;
-    const { file, meta } = paths(id);
     let record;
     try {
-      record = JSON.parse(await fs.readFile(meta, "utf8"));
+      record = JSON.parse(await fs.readFile(metaPath(id), "utf8"));
     } catch {
       return null;
     }
@@ -76,7 +76,7 @@ export function createClipStore({
       return null;
     }
     try {
-      const body = await fs.readFile(file);
+      const body = await fs.readFile(mediaPath(id, record.video === true));
       return { record, body };
     } catch {
       await remove(id);
@@ -84,24 +84,32 @@ export function createClipStore({
     }
   }
 
+  async function allocateId() {
+    await ensure();
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const id = createId();
+      if (!ID_PATTERN.test(id)) throw new Error("clip id is not a safe file name");
+      try {
+        await fs.access(metaPath(id));
+      } catch {
+        return id;
+      }
+    }
+    throw new Error("clip id collided");
+  }
+
+  function looksLikeMp4(bytes) {
+    return Buffer.isBuffer(bytes)
+      && bytes.length >= 12
+      && bytes.length <= 120 * 1024 * 1024
+      && bytes.subarray(4, 8).toString("ascii") === "ftyp";
+  }
+
   async function create(input) {
     const decision = decideClip(input);
     if (!decision.ok) return decision;
 
-    await ensure();
-    let id = "";
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      id = createId();
-      if (!ID_PATTERN.test(id)) throw new Error("clip id is not a safe file name");
-      try {
-        await fs.access(paths(id).meta);
-      } catch {
-        break;
-      }
-      id = "";
-    }
-    if (!id) throw new Error("clip id collided");
-
+    const id = await allocateId();
     const createdAt = now();
     const expiresAt = createdAt + ttlMs;
     const record = {
@@ -120,9 +128,53 @@ export function createClipStore({
       filename: `clipper-${id}.txt`,
     };
     const body = renderClipFile(record);
-    const { file, meta } = paths(id);
-    await fs.writeFile(meta, JSON.stringify(record), "utf8");
-    await fs.writeFile(file, body, "utf8");
+    await fs.writeFile(metaPath(id), JSON.stringify(record), "utf8");
+    await fs.writeFile(mediaPath(id, false), body, "utf8");
+    schedule(id, expiresAt);
+
+    return {
+      ok: true,
+      id,
+      url: `/clips/${id}`,
+      filename: record.filename,
+      createdAt,
+      expiresAt,
+      ttlMs,
+      platform: record.platform,
+      channel: record.channel,
+      user: record.user,
+    };
+  }
+
+  async function saveVideo(input) {
+    const decision = decideClip(input);
+    if (!decision.ok) return decision;
+    if (!looksLikeMp4(input?.bytes)) {
+      return { ok: false, code: "video", message: "Video dosyası yok." };
+    }
+
+    const id = await allocateId();
+    const createdAt = now();
+    const expiresAt = createdAt + ttlMs;
+    const layout = input?.layout === "fallback" || input?.layout === "face-only" ? input.layout : "detected";
+    const record = {
+      id,
+      platform: decision.platform,
+      channel: decision.channel,
+      user: decision.user,
+      mode: decision.mode,
+      createdAt,
+      expiresAt,
+      ttlMs,
+      beforeMs: CLIP_BEFORE_MS,
+      afterMs: CLIP_AFTER_MS,
+      video: true,
+      layout,
+      layoutNote: cleanGap(input?.layoutNote),
+      filename: `clipper-${id}.mp4`,
+    };
+    await fs.writeFile(metaPath(id), JSON.stringify(record), "utf8");
+    await fs.writeFile(mediaPath(id, true), input.bytes);
     schedule(id, expiresAt);
 
     return {
@@ -151,8 +203,9 @@ export function createClipStore({
       if (found) schedule(id, found.record.expiresAt);
     }
     for (const name of names) {
-      if (!name.endsWith(".txt")) continue;
-      const id = name.slice(0, -".txt".length);
+      const ext = name.endsWith(".txt") ? ".txt" : name.endsWith(".mp4") ? ".mp4" : "";
+      if (!ext) continue;
+      const id = name.slice(0, -ext.length);
       if (!metaIds.has(id)) await fs.rm(path.join(directory, name), { force: true });
     }
   }
@@ -161,5 +214,5 @@ export function createClipStore({
     for (const id of [...timers.keys()]) clearTimer(id);
   }
 
-  return { create, read, remove, recover, close };
+  return { create, saveVideo, read, remove, recover, close };
 }

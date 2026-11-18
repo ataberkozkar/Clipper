@@ -29,10 +29,14 @@ test("landing copy describes the 90 second sides and the 30 minute file", () => 
   assert.match(html, /Belirli kişiler/);
   assert.match(html, /Sohbetteki herkes/);
   assert.match(html, /bu sitenin kendi adresindedir|bu siteden/);
+  assert.match(html, /ekran üstte, kamera altta/);
+  assert.match(html, /Dosya bir video değildir/);
   assert.match(main, /90 saniye/);
   assert.match(readme, /90 seconds before/);
   assert.match(readme, /90 seconds after/);
   assert.match(readme, /30 minutes/);
+  assert.match(readme, /1080×1920/);
+  assert.match(readme, /face camera/);
   assert.equal(/2\.5 minutes/.test(readme), false);
   assert.equal(/(^|[^.\d])5 minutes before/.test(readme), false);
   assert.equal(/(^|[^.\d])5 minutes after/.test(readme), false);
