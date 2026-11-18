@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Clipper — canlı yayın klip botu</title>
+    <title>Clipper — YouTube Short</title>
     <meta
       name="description"
-      content="Clipper; Kick, Twitch ve YouTube canlı yayınlarında !clip komutuyla kesit alır. Klip, komuttan 90 saniye önce başlar ve 90 saniye sonra biter. Dikey dosyada ekran üstte, kamera altta durur. Dosya bu sitede 30 dakika indirilebilir."
+      content="Moderatör !clip yazar. Bot bekler. Kick’in kendi klibi komuttan 90 saniye önce ve 90 saniye sonra kesilir. Ekran üstte, kamera altta."
     />
     <meta name="theme-color" content="#efe6d6" />
     <meta name="google" content="notranslate" />
@@ -16,308 +16,38 @@
   <body>
     <a class="skip" href="#icerik">İçeriğe geç</a>
     <header class="site-header">
-      <a class="logo" href="#top">
-        <svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true">
-          <rect x="2" y="7" width="12" height="18" rx="2" fill="#3d2b16" />
-          <rect x="15" y="7" width="4" height="18" fill="#d63a12" />
-          <rect x="20" y="7" width="10" height="18" rx="2" fill="#123e36" />
-        </svg>
-        <span>Clipper</span>
-      </a>
-      <button
-        class="nav-toggle"
-        type="button"
-        aria-expanded="false"
-        aria-controls="site-nav"
-      >
-        Menü
-      </button>
-      <nav class="site-nav" id="site-nav" aria-label="Sayfa">
-        <a href="#pencere">Pencere</a>
-        <a href="#akis">Akış</a>
-        <a href="#platformlar">Platformlar</a>
-        <a href="#hesaplar">Hesaplar</a>
-        <a href="#deneme">Deneme</a>
-        <a href="#formatlar">Formatlar</a>
-      </nav>
-      <button class="btn btn-ink" type="button" data-copy>
-        <span class="btn-label">!clip kopyala</span>
-      </button>
+      <a class="logo" href="#top">Clipper</a>
     </header>
 
     <main id="icerik">
       <section class="hero" id="top">
-        <div class="wrap hero-copy">
-          <div>
-            <p class="kicker">Canlı yayın klip botu</p>
-            <h1>
-              <span class="h1-line">Sohbete</span>
-              <span class="h1-line"><span class="cmd-inline">!clip</span> yaz.</span>
-            </h1>
-          </div>
-          <div class="hero-lead">
-            <p>
-              Yayıncı kimin yazacağını seçer. Clipper, komuttan 90 saniye
-              öncesini ve 90 saniye sonrasını keser. Toplam 180 saniyelik
-              tek klip. Dikey dosyada ekran üstte, kamera altta durur.
-              Bot bağlantıyı bu siteden bırakır.
+        <div class="wrap quiet">
+          <div class="quiet-copy">
+            <p class="kicker">YouTube Short</p>
+            <h1>Ekran üstte, kamera altta.</h1>
+            <p class="lede">
+              Moderatör sohbete !clip yazar. Bot bekler. Kick’in kendi klibi,
+              komuttan 90 saniye önce ve 90 saniye sonra kesilir. Ekran üstte,
+              kamera altta durur.
             </p>
-            <div class="actions">
-              <a class="btn btn-signal" href="#pencere">Pencereyi gör</a>
-              <a class="btn" href="#akis">Akışı izle</a>
-            </div>
           </div>
-        </div>
-
-        <div class="wrap">
-          <figure class="reel" id="pencere">
-            <figcaption class="reel-cap">
-              <span>Klip penceresi</span>
-            </figcaption>
-            <div class="sprockets" aria-hidden="true"></div>
-            <div class="ruler" aria-hidden="true">
-              <span>−1:30</span>
-              <span>0:00</span>
-              <span>+1:30</span>
-            </div>
-            <div
-              class="track"
-              role="radiogroup"
-              aria-label="Klip penceresinin bölümleri"
-            >
-              <button
-                class="zone zone-before"
-                type="button"
-                role="radio"
-                aria-checked="false"
-                data-zone="before"
-              >
-                <span class="zone-kicker">geri</span>
-                <span class="zone-title">90 saniye önce</span>
-                <span class="zone-note">Kurulum klipte kalır</span>
-              </button>
-              <button
-                class="zone zone-now"
-                type="button"
-                role="radio"
-                aria-checked="true"
-                data-zone="now"
-              >
-                <span class="cmd">!clip</span>
-                <span class="zone-title">komut anı</span>
-              </button>
-              <button
-                class="zone zone-after"
-                type="button"
-                role="radio"
-                aria-checked="false"
-                data-zone="after"
-              >
-                <span class="zone-kicker">ileri</span>
-                <span class="zone-title">90 saniye sonra</span>
-                <span class="zone-note">Tepki klipte kalır</span>
-              </button>
-            </div>
-            <div class="span-label">
-              <span class="span-arm" aria-hidden="true"></span>
-              <p>180 saniye</p>
-            </div>
-            <p class="zone-detail" id="zone-detail" aria-live="polite">
-              Pencerenin ortası, !clip yazıldığı andır. Klip bu ana göre
-              hizalanır: 90 saniye geriye, 90 saniye ileriye.
-            </p>
-            <div class="bug" aria-hidden="true">
-              <span>CLIPPER</span>
-              <span>−01:30</span>
-              <span class="bug-live">REC</span>
-              <span>+01:30</span>
-            </div>
-            <div class="sprockets" aria-hidden="true"></div>
-            <p class="stamp" aria-hidden="true">canlı<br />yayın</p>
+          <figure class="stack-figure">
+            <img
+              src="/stack.svg"
+              width="360"
+              height="640"
+              alt="Dikey Short: üst yarı ekran, alt yarı yüz kamerası."
+            />
           </figure>
-          <p class="hint">Bir bölgeye bas. O dilimin klipte ne işe yaradığını gör.</p>
-        </div>
-      </section>
-
-      <section class="flow" id="akis">
-        <div class="wrap">
-          <p class="kicker">Nasıl çalışır</p>
-          <h2>Dört adım, hepsi sohbette.</h2>
-          <p class="lede">
-            Yayıncı oyundan çıkmaz ve kimin !clip yazacağını seçer. Clipper
-            pencereyi kilitler, Kick klibini indirir ve dikey dosyayı istifler:
-            ekran üstte, kamera altta. Bot sohbete iki bağlantı bırakır.
-          </p>
-          <p class="formula" aria-label="Eksi 90 saniye artı komut artı 90 saniye, 180 saniye">
-            <span>−90 sn</span>
-            <span class="op" aria-hidden="true">+</span>
-            <span class="formula-cmd">!clip</span>
-            <span class="op" aria-hidden="true">+</span>
-            <span>+90 sn</span>
-            <span class="formula-eq">= 180 sn</span>
-          </p>
-
-          <div class="flow-grid">
-            <div
-              class="steps"
-              role="radiogroup"
-              aria-label="!clip akışının adımları"
-            >
-              <button
-                class="step"
-                type="button"
-                role="radio"
-                aria-checked="true"
-                data-step="1"
-              >
-                <span class="step-no">01</span>
-                <span class="step-copy">
-                  <strong>Yayın sürer</strong>
-                  <span class="step-body">
-                    Yayın açıkken Clipper sohbeti dinler. Yayıncının eli oyunda
-                    kalır.
-                  </span>
-                </span>
-              </button>
-              <button
-                class="step"
-                type="button"
-                role="radio"
-                aria-checked="false"
-                data-step="2"
-              >
-                <span class="step-no">02</span>
-                <span class="step-copy">
-                  <strong>!clip yazılır</strong>
-                  <span class="step-body">
-                    Belirli kişilerden biri, ya da sohbetteki herkes, anı
-                    kaçırmadan !clip yazar. Ayrı bir panel açılmaz.
-                  </span>
-                </span>
-              </button>
-              <button
-                class="step"
-                type="button"
-                role="radio"
-                aria-checked="false"
-                data-step="3"
-              >
-                <span class="step-no">03</span>
-                <span class="step-copy">
-                  <strong>Pencere kilitlenir</strong>
-                  <span class="step-body">
-                    Bot kesiti komut anına göre ayarlar: 90 saniye geriye,
-                    90 saniye ileriye. Toplam 180 saniye.
-                  </span>
-                </span>
-              </button>
-              <button
-                class="step"
-                type="button"
-                role="radio"
-                aria-checked="false"
-                data-step="4"
-              >
-                <span class="step-no">04</span>
-                <span class="step-copy">
-                  <strong>Bağlantı düşer</strong>
-                  <span class="step-body">
-                    Bot sohbete Kick sayfasını ve bu siteden dikey dosyayı yazar.
-                    Ekran üstte, kamera altta. Dosya 30 dakika indirilebilir.
-                    Süre dolunca silinir ve bağlantı çalışmaz.
-                  </span>
-                </span>
-              </button>
-            </div>
-
-            <div class="chat" aria-label="Örnek sohbet">
-              <div class="chat-bar">
-                <span class="live-dot" aria-hidden="true"></span>
-                <span>örnek sohbet</span>
-                <span class="chat-tag">canlı</span>
-              </div>
-
-              <div class="chat-panel is-active" data-step="1">
-                <p class="msg"><span class="who who-a">kaya</span><span>bu maç döndü</span></p>
-                <p class="msg"><span class="who who-b">ada</span><span>dur, izle şunu</span></p>
-                <p class="msg"><span class="who who-mod">mod_efe</span><span>sohbet sakin</span></p>
-                <p class="chat-status">Clipper dinliyor</p>
-              </div>
-
-              <div class="chat-panel" data-step="2">
-                <p class="msg"><span class="who who-b">ada</span><span>tam şu an</span></p>
-                <p class="msg"><span class="who who-c">nisa</span><span>klip gelsin</span></p>
-                <p class="msg msg-cmd">
-                  <span class="who who-mod">mod_efe</span><span class="cmd-pill">!clip</span>
-                </p>
-                <p class="chat-status">komut alındı</p>
-              </div>
-
-              <div class="chat-panel" data-step="3">
-                <p class="msg"><span class="who who-bot">Clipper</span><span>pencere kilitlendi</span></p>
-                <div class="chat-window" aria-hidden="true">
-                  <span>−1:30</span>
-                  <strong>!clip</strong>
-                  <span>+1:30</span>
-                </div>
-                <p class="msg"><span class="who who-bot">Clipper</span><span>180 saniye</span></p>
-                <p class="chat-status">kesiliyor</p>
-              </div>
-
-              <div class="chat-panel" data-step="4">
-                <p class="msg"><span class="who who-bot">Clipper</span><span>klip hazır</span></p>
-                <p class="msg"><span class="who who-bot">Clipper</span><span>ekran üstte, kamera altta</span></p>
-                <p class="msg"><span class="who who-bot">Clipper</span><span>30 dakika, sonra silinir</span></p>
-                <p class="chat-status">bağlantı</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="platforms" id="platformlar">
-        <div class="wrap">
-          <p class="kicker">Platformlar</p>
-          <h2>Üç sohbet, tek komut.</h2>
-          <p class="lede">
-            Clipper; Kick, Twitch ve YouTube canlı yayınlarının sohbetini
-            dinler. Moderatör hangi yayındaysa orada !clip yazar. Pencere
-            değişmez.
-          </p>
-          <ol class="rundown">
-            <li>
-              <span class="num">01</span>
-              <span class="name"><strong>Kick</strong></span>
-              <span class="meta">canlı sohbet</span>
-              <code>!clip</code>
-            </li>
-            <li>
-              <span class="num">02</span>
-              <span class="name"><strong>Twitch</strong></span>
-              <span class="meta">canlı sohbet</span>
-              <code>!clip</code>
-            </li>
-            <li>
-              <span class="num">03</span>
-              <span class="name"><strong>YouTube</strong></span>
-              <span class="meta">canlı sohbet</span>
-              <code>!clip</code>
-            </li>
-          </ol>
         </div>
       </section>
 
       <section class="accounts" id="hesaplar" aria-labelledby="hesaplar-title" data-signed-in="false" data-auth="loading" aria-busy="true">
         <div class="wrap">
-          <p class="kicker">Hesaplar</p>
-          <h2 id="hesaplar-title">Hesabı bağla.</h2>
+          <p class="kicker">Hesap</p>
+          <h2 id="hesaplar-title">Giriş yap.</h2>
           <p class="lede">
-            Google ile hesap aç. Sonra Kick veya Twitch hesabınla kanalı bağla.
-            Her sohbet için !clip yazacakları seç: belirli kişiler ya da sohbetteki herkes.
-          </p>
-          <p class="dev-note">
-            <strong>Oturum.</strong> Kanal, Kick veya Twitch profilinden gelir.
-            Kanal adı yazmak bağlantı sayılmaz. Giriş yapılandırılmadıysa düğme bunu söyler.
+            Google ile hesap aç. Kick hesabınla kanalı bağla. Kanal adı yazmak bağlantı sayılmaz.
           </p>
           <p class="persist-warning" data-auth-banner hidden></p>
 
@@ -344,290 +74,67 @@
             </div>
           </article>
 
-          <div class="account-grid">
-            <article class="account-card" data-platform="kick" data-connected="false" aria-labelledby="kick-title">
-              <div class="account-top">
-                <span class="num">01</span>
-                <p class="status-pill" data-pill>
-                  <span class="sr-only">Kick durumu: </span>
-                  <span data-pill-text>bağlı değil</span>
-                </p>
-              </div>
-              <h3 id="kick-title">Kick</h3>
-              <p class="account-offline" data-offline>
-                Kanal durumu kontrol ediliyor.
+          <article class="account-card" data-platform="kick" data-connected="false" aria-labelledby="kick-title">
+            <div class="account-top">
+              <span class="num">kanal</span>
+              <p class="status-pill" data-pill>
+                <span class="sr-only">Kick durumu: </span>
+                <span data-pill-text>bağlı değil</span>
               </p>
-              <p class="account-channel" data-channel-line hidden>
-                <span>kanal</span>
-                <strong data-channel-name></strong>
-              </p>
-              <p class="account-source" data-channel-source hidden>Kick oturumundan</p>
-              <div class="account-actions">
-                <button class="btn" type="button" data-connect disabled data-connect-state="loading">Kontrol ediliyor</button>
-                <button class="btn" type="button" data-disconnect hidden>Bağlantıyı kes</button>
-              </div>
-              <fieldset class="mode-choice" data-mode-choice hidden>
-                <legend>Kim <span class="cmd-inline">!clip</span> yazabilir</legend>
-                <div class="mode-options">
-                  <label class="mode-option">
-                    <input type="radio" name="kick-clip-mode" value="assigned" data-clip-mode checked />
-                    <span>Belirli kişiler</span>
-                  </label>
-                  <label class="mode-option">
-                    <input type="radio" name="kick-clip-mode" value="everyone" data-clip-mode />
-                    <span>Sohbetteki herkes</span>
-                  </label>
-                </div>
-              </fieldset>
-              <form class="assignee-form" data-assignee-form action="#hesaplar" novalidate hidden>
-                <div data-assignee-editor>
-                  <p class="assignee-title"><span class="cmd-inline">!clip</span> yazabilecekler</p>
-                  <p class="assignee-help">Bu sohbette komutu yalnızca eklediğin kişiler çalıştırır.</p>
-                  <ul class="assignee-list" data-list aria-label="Kick için !clip yazabilecekler"></ul>
-                  <p class="assignee-empty" data-empty>Henüz kimse yok.</p>
-                  <div class="assignee-add">
-                    <label class="sr-only" for="kick-assignee">Kick için kullanıcı adı</label>
-                    <input
-                      id="kick-assignee"
-                      data-assignee-input
-                      name="assignee"
-                      autocomplete="off"
-                      autocapitalize="off"
-                      spellcheck="false"
-                      maxlength="32"
-                      placeholder="kullanıcı adı"
-                    />
-                    <button class="btn btn-ink" type="submit">Ekle</button>
-                  </div>
-                  <p class="form-error" data-error role="alert"></p>
-                </div>
-                <p class="everyone-note" data-everyone-note hidden>
-                  Sohbetteki herkes !clip yazabilir. Atanan kişiler listesi durur; belirli kişilere dönünce yine kullanılır.
-                </p>
-              </form>
-            </article>
-
-            <article class="account-card" data-platform="twitch" data-connected="false" aria-labelledby="twitch-title">
-              <div class="account-top">
-                <span class="num">02</span>
-                <p class="status-pill" data-pill>
-                  <span class="sr-only">Twitch durumu: </span>
-                  <span data-pill-text>bağlı değil</span>
-                </p>
-              </div>
-              <h3 id="twitch-title">Twitch</h3>
-              <p class="account-offline" data-offline>
-                Kanal durumu kontrol ediliyor.
-              </p>
-              <p class="account-channel" data-channel-line hidden>
-                <span>kanal</span>
-                <strong data-channel-name></strong>
-              </p>
-              <p class="account-source" data-channel-source hidden>Twitch oturumundan</p>
-              <div class="account-actions">
-                <button class="btn" type="button" data-connect disabled data-connect-state="loading">Kontrol ediliyor</button>
-                <button class="btn" type="button" data-disconnect hidden>Bağlantıyı kes</button>
-              </div>
-              <fieldset class="mode-choice" data-mode-choice hidden>
-                <legend>Kim <span class="cmd-inline">!clip</span> yazabilir</legend>
-                <div class="mode-options">
-                  <label class="mode-option">
-                    <input type="radio" name="twitch-clip-mode" value="assigned" data-clip-mode checked />
-                    <span>Belirli kişiler</span>
-                  </label>
-                  <label class="mode-option">
-                    <input type="radio" name="twitch-clip-mode" value="everyone" data-clip-mode />
-                    <span>Sohbetteki herkes</span>
-                  </label>
-                </div>
-              </fieldset>
-              <form class="assignee-form" data-assignee-form action="#hesaplar" novalidate hidden>
-                <div data-assignee-editor>
-                  <p class="assignee-title"><span class="cmd-inline">!clip</span> yazabilecekler</p>
-                  <p class="assignee-help">Bu sohbette komutu yalnızca eklediğin kişiler çalıştırır.</p>
-                  <ul class="assignee-list" data-list aria-label="Twitch için !clip yazabilecekler"></ul>
-                  <p class="assignee-empty" data-empty>Henüz kimse yok.</p>
-                  <div class="assignee-add">
-                    <label class="sr-only" for="twitch-assignee">Twitch için kullanıcı adı</label>
-                    <input
-                      id="twitch-assignee"
-                      data-assignee-input
-                      name="assignee"
-                      autocomplete="off"
-                      autocapitalize="off"
-                      spellcheck="false"
-                      maxlength="32"
-                      placeholder="kullanıcı adı"
-                    />
-                    <button class="btn btn-ink" type="submit">Ekle</button>
-                  </div>
-                  <p class="form-error" data-error role="alert"></p>
-                </div>
-                <p class="everyone-note" data-everyone-note hidden>
-                  Sohbetteki herkes !clip yazabilir. Atanan kişiler listesi durur; belirli kişilere dönünce yine kullanılır.
-                </p>
-              </form>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <section class="demo" id="deneme">
-        <div class="wrap">
-          <p class="kicker">Sohbet</p>
-          <h2>Komut bir bağlantı bırakır.</h2>
-          <p class="lede">
-            Geçerli !clip tek bir klip üretir. Bot sohbete bu siteden bir indirme
-            bağlantısı yazar. Dosya 30 dakika indirilebilir. Süre dolunca silinir
-            ve bağlantı çalışmaz.
-          </p>
-          <ul class="rules">
-            <li>
-              <strong>Kim yazar</strong>
-              <span>Belirli kişiler ya da sohbetteki herkes.</span>
-            </li>
-            <li>
-              <strong>Pencere</strong>
-              <span>90 saniye önce, 90 saniye sonra. Toplam 180 saniye.</span>
-            </li>
-            <li>
-              <strong>Dosya</strong>
-              <span>Botun bağlantısı bu sitenin kendi adresindedir.</span>
-            </li>
-            <li>
-              <strong>Süre</strong>
-              <span>30 dakika indirilebilir. Sonra dosya silinir ve bağlantı çalışmaz.</span>
-            </li>
-          </ul>
-
-          <div class="demo-grid">
-            <form class="demo-panel" id="clip-demo" action="#deneme" novalidate>
-              <div class="demo-fields">
-                <label>
-                  Platform
-                  <select name="platform" data-demo-platform>
-                    <option value="kick">Kick</option>
-                    <option value="twitch">Twitch</option>
-                  </select>
+            </div>
+            <h3 id="kick-title">Kick</h3>
+            <p class="account-offline" data-offline>
+              Kanal durumu kontrol ediliyor.
+            </p>
+            <p class="account-channel" data-channel-line hidden>
+              <span>kanal</span>
+              <strong data-channel-name></strong>
+            </p>
+            <p class="account-source" data-channel-source hidden>Kick oturumundan</p>
+            <div class="account-actions">
+              <button class="btn" type="button" data-connect disabled data-connect-state="loading">Kontrol ediliyor</button>
+              <button class="btn" type="button" data-disconnect hidden>Bağlantıyı kes</button>
+            </div>
+            <fieldset class="mode-choice" data-mode-choice hidden>
+              <legend>Kim <span class="cmd-inline">!clip</span> yazabilir</legend>
+              <div class="mode-options">
+                <label class="mode-option">
+                  <input type="radio" name="kick-clip-mode" value="assigned" data-clip-mode checked />
+                  <span>Belirli kişiler</span>
                 </label>
-                <label>
-                  Sohbetteki ad
+                <label class="mode-option">
+                  <input type="radio" name="kick-clip-mode" value="everyone" data-clip-mode />
+                  <span>Sohbetteki herkes</span>
+                </label>
+              </div>
+            </fieldset>
+            <form class="assignee-form" data-assignee-form action="#hesaplar" novalidate hidden>
+              <div data-assignee-editor>
+                <p class="assignee-title"><span class="cmd-inline">!clip</span> yazabilecekler</p>
+                <p class="assignee-help">Bu sohbette komutu yalnızca eklediğin kişiler çalıştırır.</p>
+                <ul class="assignee-list" data-list aria-label="Kick için !clip yazabilecekler"></ul>
+                <p class="assignee-empty" data-empty>Henüz kimse yok.</p>
+                <div class="assignee-add">
+                  <label class="sr-only" for="kick-assignee">Kick için kullanıcı adı</label>
                   <input
-                    name="user"
-                    data-demo-user
+                    id="kick-assignee"
+                    data-assignee-input
+                    name="assignee"
                     autocomplete="off"
                     autocapitalize="off"
                     spellcheck="false"
                     maxlength="32"
                     placeholder="kullanıcı adı"
                   />
-                </label>
+                  <button class="btn btn-ink" type="submit">Ekle</button>
+                </div>
+                <p class="form-error" data-error role="alert"></p>
               </div>
-              <button class="btn btn-signal" type="submit">!clip gönder</button>
-              <p class="form-error" data-demo-error role="alert"></p>
-              <p class="demo-note">
-                Gerçek bir Kick veya Twitch sohbeti yok. Düğme, yazdığın kullanıcı
-                adıyla !clip dener. Kanal ancak o platformun oturumundan bağlanır.
-                Ad yazmak kanalı bağlamaz. Dosya bir video değildir. Kick
-                sohbetindeki dikey dosya ayrıdır: ekran üstte, kamera altta.
+              <p class="everyone-note" data-everyone-note hidden>
+                Sohbetteki herkes !clip yazabilir. Atanan kişiler listesi durur; belirli kişilere dönünce yine kullanılır.
               </p>
             </form>
-
-            <div class="chat demo-chat" data-demo-log>
-              <div class="chat-bar">
-                <span class="live-dot" aria-hidden="true"></span>
-                <span>deneme sohbeti</span>
-                <span class="chat-tag" data-demo-status>bekliyor</span>
-              </div>
-              <div data-demo-feed aria-live="polite">
-                <p class="msg" data-demo-placeholder>
-                  <span class="who who-bot">Clipper</span>
-                  <span>Komut bekleniyor. Bağlantı 30 dakika yaşar, sonra dosya silinir.</span>
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="formats" id="formatlar">
-        <div class="wrap">
-          <div class="formats-head">
-            <h2>Aynı pencere, üç kadraj.</h2>
-            <p>
-              Kısa dikey videolar YouTube Shorts, TikTok ve Reels içindir.
-              Dosya 1080×1920 olur: ekran üstte, kamera altta, ikisi de kendi
-              yarısını doldurur. Kick sayfası yatay klip olarak kalır. Süre
-              aynı kalır: komuttan 90 saniye önce, 90 saniye sonra. İndirilen
-              dosya 30 dakika bu sitede kalır.
-            </p>
-          </div>
-
-          <div class="stage">
-            <figure class="device device-shorts">
-              <div class="phone">
-                <div class="screen screen-tall screen-warm">
-                  <div class="stack">
-                    <div class="stack-screen">ekran</div>
-                    <div class="stack-cam">kamera</div>
-                  </div>
-                </div>
-              </div>
-              <figcaption>
-                <strong>YouTube Shorts</strong>
-                <span>ekran üstte, kamera altta</span>
-              </figcaption>
-            </figure>
-
-            <figure class="device device-youtube">
-              <div class="wide">
-                <div class="screen screen-wide">
-                  <div class="screen-top">
-                    <span class="live-dot" aria-hidden="true"></span>
-                    yayın kaydı
-                  </div>
-                  <div class="mini-track" aria-hidden="true">
-                    <span></span>
-                    <i>!clip</i>
-                    <span></span>
-                  </div>
-                  <p class="screen-time">−1:30 → +1:30</p>
-                </div>
-              </div>
-              <figcaption>
-                <strong>YouTube videosu</strong>
-                <span>yatay kadraj</span>
-              </figcaption>
-            </figure>
-
-            <figure class="device device-tiktok">
-              <div class="phone phone-tall">
-                <div class="screen screen-tall screen-cool">
-                  <div class="stack">
-                    <div class="stack-screen">ekran</div>
-                    <div class="stack-cam">kamera</div>
-                  </div>
-                </div>
-              </div>
-              <figcaption>
-                <strong>TikTok</strong>
-                <span>ekran üstte, kamera altta</span>
-              </figcaption>
-            </figure>
-          </div>
-        </div>
-      </section>
-
-      <section class="close">
-        <div class="wrap">
-          <p class="kicker">Komut</p>
-          <h2>Anı gör.<br /><span class="cmd-inline">!clip</span> yaz.<br />Klibi al.</h2>
-          <p class="close-lead">
-            90 saniye önce, 90 saniye sonra. Bağlantı 30 dakika bu sitede durur.
-          </p>
-          <button class="btn btn-ink" type="button" data-copy>
-            <span class="btn-label">!clip kopyala</span>
-          </button>
+          </article>
         </div>
       </section>
     </main>
@@ -635,8 +142,7 @@
     <footer class="site-footer">
       <div class="wrap footer-row">
         <strong>Clipper</strong>
-        <p>Kick, Twitch ve YouTube canlı yayınları için klip botu.</p>
-        <p>© 2026</p>
+        <p>Kick yayınından bir YouTube Short.</p>
       </div>
     </footer>
     <dialog
@@ -657,7 +163,6 @@
         </div>
       </form>
     </dialog>
-    <p class="sr-only" id="copy-status" aria-live="polite"></p>
     <p class="sr-only" id="account-live" aria-live="polite"></p>
     <script type="module" src="/src/main.js"></script>
   </body>

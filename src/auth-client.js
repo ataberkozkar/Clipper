@@ -58,7 +58,7 @@ export function offlineCopy(platform, control) {
     return "Önce Google ile giriş yap. Kanal adı yazmak bağlantı sayılmaz.";
   }
   if (platform === "google") {
-    return "Hesap için Google ile giriş yap. Kick ve Twitch bağlantısı bu hesaba yazılır.";
+    return "Hesap için Google ile giriş yap. Kick bağlantısı bu hesaba yazılır.";
   }
   return `${label} hesabınla giriş yap. Kanal, ${label} profilinden gelir.`;
 }

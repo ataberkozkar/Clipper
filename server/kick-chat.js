@@ -451,7 +451,7 @@ function readRaw(req) {
 export function createKickMiddleware(listener) {
   return function kickMiddleware(req, res, next) {
     const pathname = (req.url ?? "/").split("?")[0];
-    if (req.method !== "POST" || !(pathname === "/api/kick/events" || pathname.endsWith("/api/kick/events"))) {
+    if (req.method !== "POST" || !(pathname === "/kick/webhook" || pathname.endsWith("/kick/webhook"))) {
       next();
       return;
     }

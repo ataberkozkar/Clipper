@@ -393,7 +393,7 @@ test("an allowed !clip posts Kick's clip and a same-origin vertical file without
 
     const raw = eventBody({ user: "Mod_Efe", slug: "Ada_Kick" });
     const timestamp = new Date(now).toISOString();
-    const posted = await request(port, "POST", "/api/kick/events", {
+    const posted = await request(port, "POST", "/kick/webhook", {
       body: raw,
       headers: {
         Host: "evil.example",
@@ -439,7 +439,7 @@ test("an allowed !clip posts Kick's clip and a same-origin vertical file without
     assert.equal(saved.record.expiresAt - saved.record.createdAt, LINK_TTL_MS);
     assert.deepEqual((await fs.readdir(directory)).sort(), ["abc123abc123abcd.json", "abc123abc123abcd.mp4"]);
 
-    const unsigned = await request(port, "POST", "/api/kick/events", {
+    const unsigned = await request(port, "POST", "/kick/webhook", {
       body: eventBody({ user: "mod_efe" }),
       headers: {
         "Content-Type": "application/json",
@@ -455,7 +455,7 @@ test("an allowed !clip posts Kick's clip and a same-origin vertical file without
     failMontage = true;
     const rawFail = eventBody({ user: "mod_efe" });
     const failId = "01HZ8X9K2M4N6P8Q0R2S4T6V8Y";
-    const failed = await request(port, "POST", "/api/kick/events", {
+    const failed = await request(port, "POST", "/kick/webhook", {
       body: rawFail,
       headers: {
         "Content-Type": "application/json",
