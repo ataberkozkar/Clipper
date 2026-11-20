@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="tr" translate="no">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clipper — canlı yayın klip botu</title>
+    <meta
+      name="description"
+      content="Clipper; Kick, Twitch ve YouTube canlı yayınlarında !clip komutuyla kesit alır. Klip, komuttan 5 dakika önce başlar ve 5 dakika sonra biter. Shorts, TikTok ve YouTube videosu olarak çıkar."
+    />
+    <meta name="theme-color" content="#efe6d6" />
+    <meta name="google" content="notranslate" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <a class="skip" href="#icerik">İçeriğe geç</a>
+    <header class="site-header">
+      <a class="logo" href="#top">
+        <svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect x="2" y="7" width="12" height="18" rx="2" fill="#3d2b16" />
+          <rect x="15" y="7" width="4" height="18" fill="#d63a12" />
+          <rect x="20" y="7" width="10" height="18" rx="2" fill="#123e36" />
+        </svg>
+        <span>Clipper</span>
+      </a>
+      <button
+        class="nav-toggle"
+        type="button"
+        aria-expanded="false"
+        aria-controls="site-nav"
+      >
+        Menü
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="Sayfa">
+        <a href="#pencere">Pencere</a>
+        <a href="#akis">Akış</a>
+        <a href="#platformlar">Platformlar</a>
+        <a href="#formatlar">Formatlar</a>
+      </nav>
+      <button class="btn btn-ink" type="button" data-copy>
+        <span class="btn-label">!clip kopyala</span>
+      </button>
+    </header>
+
+    <main id="icerik">
+      <section class="hero" id="top">
+        <div class="wrap hero-copy">
+          <div>
+            <p class="kicker">Canlı yayın klip botu</p>
+            <h1>
+              <span class="h1-line">Sohbete</span>
+              <span class="h1-line"><span class="cmd-inline">!clip</span> yaz.</span>
+            </h1>
+          </div>
+          <div class="hero-lead">
+            <p>
+              Moderatör komutu sohbete bırakır. Clipper, o andan beş dakika
+              öncesini ve beş dakika sonrasını keser. Ortada komut, çevresinde
+              yaklaşık on dakikalık bir klip.
+            </p>
+            <div class="actions">
+              <a class="btn btn-signal" href="#pencere">Pencereyi gör</a>
+              <a class="btn" href="#akis">Akışı izle</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="wrap">
+          <figure class="reel" id="pencere">
+            <figcaption class="reel-cap">
+              <span>Klip penceresi</span>
+            </figcaption>
+            <div class="sprockets" aria-hidden="true"></div>
+            <div class="ruler" aria-hidden="true">
+              <span>−5:00</span>
+              <span>0:00</span>
+              <span>+5:00</span>
+            </div>
+            <div
+              class="track"
+              role="radiogroup"
+              aria-label="Klip penceresinin bölümleri"
+            >
+              <button
+                class="zone zone-before"
+                type="button"
+                role="radio"
+                aria-checked="false"
+                data-zone="before"
+              >
+                <span class="zone-kicker">geri</span>
+                <span class="zone-title">5 dakika önce</span>
+                <span class="zone-note">Kurulum klipte kalır</span>
+              </button>
+              <button
+                class="zone zone-now"
+                type="button"
+                role="radio"
+                aria-checked="true"
+                data-zone="now"
+              >
+                <span class="cmd">!clip</span>
+                <span class="zone-title">komut anı</span>
+              </button>
+              <button
+                class="zone zone-after"
+                type="button"
+                role="radio"
+                aria-checked="false"
+                data-zone="after"
+              >
+                <span class="zone-kicker">ileri</span>
+                <span class="zone-title">5 dakika sonra</span>
+                <span class="zone-note">Tepki klipte kalır</span>
+              </button>
+            </div>
+            <div class="span-label">
+              <span class="span-arm" aria-hidden="true"></span>
+              <p>yaklaşık 10 dakika</p>
+            </div>
+            <p class="zone-detail" id="zone-detail" aria-live="polite">
+              Pencerenin ortası, moderatörün !clip yazdığı andır. Klip bu ana
+              göre hizalanır.
+            </p>
+            <div class="bug" aria-hidden="true">
+              <span>CLIPPER</span>
+              <span>−05:00</span>
+              <span class="bug-live">REC</span>
+              <span>+05:00</span>
+            </div>
+            <div class="sprockets" aria-hidden="true"></div>
+            <p class="stamp" aria-hidden="true">canlı<br />yayın</p>
+          </figure>
+          <p class="hint">Bir bölgeye bas. O dilimin klipte ne işe yaradığını gör.</p>
+        </div>
+      </section>
+
+      <section class="flow" id="akis">
+        <div class="wrap">
+          <p class="kicker">Nasıl çalışır</p>
+          <h2>Dört adım, hepsi sohbette.</h2>
+          <p class="lede">
+            Yayıncı oyundan çıkmaz. Moderatör anı görünce !clip yazar. Clipper
+            pencereyi kilitler; klip Shorts, TikTok veya YouTube videosu olarak
+            çıkar.
+          </p>
+          <p class="formula" aria-label="Eksi 5 dakika artı komut artı 5 dakika, yaklaşık 10 dakika">
+            <span>−5 dk</span>
+            <span class="op" aria-hidden="true">+</span>
+            <span class="formula-cmd">!clip</span>
+            <span class="op" aria-hidden="true">+</span>
+            <span>+5 dk</span>
+            <span class="formula-eq">≈ 10 dk</span>
+          </p>
+
+          <div class="flow-grid">
+            <div
+              class="steps"
+              role="radiogroup"
+              aria-label="!clip akışının adımları"
+            >
+              <button
+                class="step"
+                type="button"
+                role="radio"
+                aria-checked="true"
+                data-step="1"
+              >
+                <span class="step-no">01</span>
+                <span class="step-copy">
+                  <strong>Yayın sürer</strong>
+                  <span class="step-body">
+                    Yayın açıkken Clipper sohbeti dinler. Yayıncının eli oyunda
+                    kalır.
+                  </span>
+                </span>
+              </button>
+              <button
+                class="step"
+                type="button"
+                role="radio"
+                aria-checked="false"
+                data-step="2"
+              >
+                <span class="step-no">02</span>
+                <span class="step-copy">
+                  <strong>!clip yazılır</strong>
+                  <span class="step-body">
+                    Moderatör anı kaçırmak istemez ve sohbete !clip yazar. Ayrı
+                    bir panel açılmaz.
+                  </span>
+                </span>
+              </button>
+              <button
+                class="step"
+                type="button"
+                role="radio"
+                aria-checked="false"
+                data-step="3"
+              >
+                <span class="step-no">03</span>
+                <span class="step-copy">
+                  <strong>Pencere kilitlenir</strong>
+                  <span class="step-body">
+                    Bot kesiti komut anına göre ayarlar: beş dakika geriye, beş
+                    dakika ileriye.
+                  </span>
+                </span>
+              </button>
+              <button
+                class="step"
+                type="button"
+                role="radio"
+                aria-checked="false"
+                data-step="4"
+              >
+                <span class="step-no">04</span>
+                <span class="step-copy">
+                  <strong>Format çıkar</strong>
+                  <span class="step-body">
+                    Aynı klip YouTube Shorts, TikTok veya normal bir YouTube
+                    videosu olarak hazırlanır.
+                  </span>
+                </span>
+              </button>
+            </div>
+
+            <div class="chat" aria-label="Örnek sohbet">
+              <div class="chat-bar">
+                <span class="live-dot" aria-hidden="true"></span>
+                <span>örnek sohbet</span>
+                <span class="chat-tag">canlı</span>
+              </div>
+
+              <div class="chat-panel is-active" data-step="1">
+                <p class="msg"><span class="who who-a">kaya</span><span>bu maç döndü</span></p>
+                <p class="msg"><span class="who who-b">ada</span><span>dur, izle şunu</span></p>
+                <p class="msg"><span class="who who-mod">mod_efe</span><span>sohbet sakin</span></p>
+                <p class="chat-status">Clipper dinliyor</p>
+              </div>
+
+              <div class="chat-panel" data-step="2">
+                <p class="msg"><span class="who who-b">ada</span><span>tam şu an</span></p>
+                <p class="msg"><span class="who who-c">nisa</span><span>klip gelsin</span></p>
+                <p class="msg msg-cmd">
+                  <span class="who who-mod">mod_efe</span><span class="cmd-pill">!clip</span>
+                </p>
+                <p class="chat-status">komut alındı</p>
+              </div>
+
+              <div class="chat-panel" data-step="3">
+                <p class="msg"><span class="who who-bot">Clipper</span><span>pencere kilitlendi</span></p>
+                <div class="chat-window" aria-hidden="true">
+                  <span>−5:00</span>
+                  <strong>!clip</strong>
+                  <span>+5:00</span>
+                </div>
+                <p class="msg"><span class="who who-bot">Clipper</span><span>yaklaşık 10 dakika</span></p>
+                <p class="chat-status">kesiliyor</p>
+              </div>
+
+              <div class="chat-panel" data-step="4">
+                <p class="msg"><span class="who who-bot">Clipper</span><span>klip hazır</span></p>
+                <ul class="export-list">
+                  <li>YouTube Shorts</li>
+                  <li>TikTok</li>
+                  <li>YouTube videosu</li>
+                </ul>
+                <p class="chat-status">dışa aktarım</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="platforms" id="platformlar">
+        <div class="wrap">
+          <p class="kicker">Platformlar</p>
+          <h2>Üç sohbet, tek komut.</h2>
+          <p class="lede">
+            Clipper; Kick, Twitch ve YouTube canlı yayınlarının sohbetini
+            dinler. Moderatör hangi yayındaysa orada !clip yazar. Pencere
+            değişmez.
+          </p>
+          <ol class="rundown">
+            <li>
+              <span class="num">01</span>
+              <span class="name"><strong>Kick</strong></span>
+              <span class="meta">canlı sohbet</span>
+              <code>!clip</code>
+            </li>
+            <li>
+              <span class="num">02</span>
+              <span class="name"><strong>Twitch</strong></span>
+              <span class="meta">canlı sohbet</span>
+              <code>!clip</code>
+            </li>
+            <li>
+              <span class="num">03</span>
+              <span class="name"><strong>YouTube</strong></span>
+              <span class="meta">canlı sohbet</span>
+              <code>!clip</code>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="formats" id="formatlar">
+        <div class="wrap">
+          <div class="formats-head">
+            <h2>Aynı pencere, üç kadraj.</h2>
+            <p>
+              Kısa dikey videolar için YouTube Shorts ve TikTok. Yayın kaydına
+              daha yakın duran iş için normal, yatay YouTube videosu. Süre aynı
+              kalır: komuttan beş dakika önce, beş dakika sonra.
+            </p>
+          </div>
+
+          <div class="stage">
+            <figure class="device device-shorts">
+              <div class="phone">
+                <div class="screen screen-tall screen-warm">
+                  <div class="safe">
+                    <span>−5:00</span>
+                    <strong>!clip</strong>
+                    <span>+5:00</span>
+                  </div>
+                  <i class="progress" aria-hidden="true"></i>
+                </div>
+              </div>
+              <figcaption>
+                <strong>YouTube Shorts</strong>
+                <span>dikey kadraj</span>
+              </figcaption>
+            </figure>
+
+            <figure class="device device-youtube">
+              <div class="wide">
+                <div class="screen screen-wide">
+                  <div class="screen-top">
+                    <span class="live-dot" aria-hidden="true"></span>
+                    yayın kaydı
+                  </div>
+                  <div class="mini-track" aria-hidden="true">
+                    <span></span>
+                    <i>!clip</i>
+                    <span></span>
+                  </div>
+                  <p class="screen-time">−5:00 → +5:00</p>
+                </div>
+              </div>
+              <figcaption>
+                <strong>YouTube videosu</strong>
+                <span>yatay kadraj</span>
+              </figcaption>
+            </figure>
+
+            <figure class="device device-tiktok">
+              <div class="phone phone-tall">
+                <div class="screen screen-tall screen-cool">
+                  <div class="safe">
+                    <span>−5:00</span>
+                    <strong>!clip</strong>
+                    <span>+5:00</span>
+                  </div>
+                  <span class="rail" aria-hidden="true"><i></i><i></i><i></i></span>
+                </div>
+              </div>
+              <figcaption>
+                <strong>TikTok</strong>
+                <span>dikey kadraj</span>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="close">
+        <div class="wrap">
+          <p class="kicker">Komut</p>
+          <h2>Anı gör.<br /><span class="cmd-inline">!clip</span> yaz.<br />Klibi al.</h2>
+          <p class="close-lead">
+            Beş dakika önce, beş dakika sonra. Kick, Twitch ve YouTube.
+          </p>
+          <button class="btn btn-ink" type="button" data-copy>
+            <span class="btn-label">!clip kopyala</span>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-row">
+        <strong>Clipper</strong>
+        <p>Kick, Twitch ve YouTube canlı yayınları için klip botu.</p>
+        <p>© 2026</p>
+      </div>
+    </footer>
+    <p class="sr-only" id="copy-status" aria-live="polite"></p>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
