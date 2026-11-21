@@ -47,6 +47,7 @@ export async function dispatchRequest(middleware, request) {
   const req = new EventEmitter();
   req.method = request.method;
   req.url = `${url.pathname}${url.search}`;
+  req.publicUrl = url.href;
   req.headers = headers;
   req.socket = { encrypted: url.protocol === "https:" };
   req.destroy = () => {};

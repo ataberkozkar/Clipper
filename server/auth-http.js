@@ -32,19 +32,55 @@ export function sameSiteOrigin(value) {
   return url.origin;
 }
 
-export function requestOrigin(req) {
-  const forwarded = typeof req.headers?.["x-forwarded-host"] === "string"
-    ? req.headers["x-forwarded-host"].split(",")[0].trim()
-    : "";
-  if (forwarded === LIVE_HOST && req.headers?.["x-forwarded-proto"] === "https") {
-    return `https://${LIVE_HOST}`;
+function bareHost(value) {
+  if (typeof value !== "string") return "";
+  let text = value.trim().toLowerCase().replace(/\.$/, "");
+  if (!text || text.length > 200) return "";
+  text = text.replace(/:443$/, "").replace(/:80$/, "");
+  return text;
+}
+
+function listedHosts(req) {
+  const found = [];
+  const push = (value) => {
+    if (typeof value !== "string") return;
+    for (const part of value.split(",")) {
+      const host = bareHost(part);
+      if (host) found.push(host);
+    }
+  };
+  push(req.headers?.["x-forwarded-host"]);
+  push(req.headers?.["x-original-host"]);
+  push(req.headers?.host);
+  const forwarded = req.headers?.forwarded;
+  if (typeof forwarded === "string") {
+    for (const match of forwarded.matchAll(/host="?([^;,"\s]+)"?/gi)) push(match[1]);
   }
+  if (typeof req.publicUrl === "string") {
+    try {
+      push(new URL(req.publicUrl).host);
+    } catch {
+      // A relative URL is not a host.
+    }
+  }
+  return found;
+}
+
+export function requestOrigin(req) {
+  if (listedHosts(req).includes(LIVE_HOST)) return `https://${LIVE_HOST}`;
   const host = req.headers?.host;
   const kind = hostKind(host);
   if (kind === "live") return `https://${LIVE_HOST}`;
-  if (kind !== "dev") return null;
-  const https = req.headers["x-forwarded-proto"] === "https" || req.socket?.encrypted === true;
-  return `${https ? "https" : "http"}://${host}`;
+  if (kind === "dev") {
+    const https = req.headers["x-forwarded-proto"] === "https" || req.socket?.encrypted === true;
+    return `${https ? "https" : "http"}://${host}`;
+  }
+  const browser = sameSiteOrigin(typeof req.headers?.origin === "string" ? req.headers.origin : "");
+  if (browser) return browser;
+  // A same-origin document GET does not send Origin. The published site is still this host.
+  const method = typeof req.method === "string" ? req.method.toUpperCase() : "";
+  if ((method === "GET" || method === "HEAD") && !req.headers?.origin) return `https://${LIVE_HOST}`;
+  return null;
 }
 
 export function readCookie(header, name) {

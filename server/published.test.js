@@ -44,6 +44,21 @@ test("session json says kick is configured when both Kick env values are set", a
   });
 });
 
+test("a session read with no Origin on the published host is json", async () => {
+  await withHandler(configuredEnv(), async (handle) => {
+    const response = await handle(new Request("https://internal.vercel.app/api/auth/session", {
+      headers: { host: "internal.vercel.app" },
+    }));
+    const type = response.headers.get("content-type") || "";
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(type.startsWith("application/json"), true);
+    assert.equal(body.ok, true);
+    assert.equal(body.providers.kick.configured, true);
+    assert.equal(body.providers.google.configured, false);
+  });
+});
+
 test("session json says kick is not configured unless both env values are set", async () => {
   await withHandler({ KICK_CLIENT_ID: CLIENT_ID }, async (handle) => {
     const response = await handle(new Request("https://clipper.apps.grok.bot/api/auth/session"));

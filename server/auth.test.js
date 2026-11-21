@@ -534,6 +534,21 @@ test("the published host is the only extra origin", () => {
     "https://clipper.apps.grok.bot",
   );
   assert.equal(requestOrigin({ headers: { host: "evil.example" } }), null);
+  assert.equal(requestOrigin({ headers: { host: "clipper.apps.grok.bot:443" } }), "https://clipper.apps.grok.bot");
+  assert.equal(
+    requestOrigin({
+      method: "GET",
+      headers: { host: "internal.vercel.app" },
+    }),
+    "https://clipper.apps.grok.bot",
+  );
+  assert.equal(
+    requestOrigin({
+      method: "GET",
+      headers: { host: "internal.vercel.app", origin: "https://evil.example" },
+    }),
+    null,
+  );
   assert.equal(
     requestOrigin({
       headers: { host: "clipper.apps.grok.bot", "x-forwarded-host": "evil.example", "x-forwarded-proto": "https" },
