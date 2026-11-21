@@ -2,7 +2,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { emptyState } from "../src/accounts.js";
 import { LINK_TTL_MS } from "../src/clips.js";
-import { createAuthMiddleware, createSiteAuth, readCookie, SESSION_COOKIE } from "./auth-http.js";
+import { createAuthService } from "./auth.js";
+import { createAuthMiddleware, readCookie, SESSION_COOKIE } from "./auth-http.js";
 import { createClipStore } from "./clip-store.js";
 import { createKickListener, createKickMiddleware } from "./kick-chat.js";
 import { stackKickClip } from "./montage.js";
@@ -175,7 +176,7 @@ async function handle(store, accountFor, panelFor, req, res, next) {
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 let shared = null;
-let sharedAuth = null;
+let sharedSite = null;
 
 function siteStore() {
   if (!shared) {
@@ -188,32 +189,39 @@ function siteStore() {
   return shared;
 }
 
-function siteAuth(options) {
-  if (!sharedAuth) sharedAuth = createSiteAuth(options);
-  return sharedAuth;
-}
-
-function mount(server) {
-  const store = siteStore();
-  const bridge = {};
-  const auth = siteAuth({
+/**
+ * Auth, Kick webhook, panel, and clip routes. Vite dev uses this, and so does
+ * the published host. Credentials come from `env` (the process environment
+ * unless a caller passes its own).
+ */
+export function createSiteMiddleware(options = {}) {
+  const store = options.store ?? (options.directory
+    ? createClipStore({ directory: options.directory, ttlMs: options.ttlMs ?? LINK_TTL_MS })
+    : siteStore());
+  if (options.directory && !options.store) store.recover().catch(() => {});
+  let listener = options.listener ?? null;
+  const auth = options.auth ?? createAuthService({
+    env: options.env ?? process.env,
+    fetchImpl: options.fetchImpl,
     async onKickReady(info) {
-      await bridge.listener?.start(info);
+      await listener?.start(info);
     },
     async onKickClear(sessionId, accessToken) {
-      await bridge.listener?.stop(sessionId, accessToken);
+      await listener?.stop(sessionId, accessToken);
     },
   });
-  const listener = createKickListener({
-    bearerFor: (sessionId) => auth.bearerFor(sessionId),
-    accountFor: (sessionId) => auth.kickAccount(sessionId),
-    clips: store,
-    montage: stackKickClip,
-  });
-  bridge.listener = listener;
-  server.middlewares.use(createAuthMiddleware(auth));
-  server.middlewares.use(createKickMiddleware(listener));
-  server.middlewares.use(createClipMiddleware(store, {
+  if (!listener) {
+    listener = createKickListener({
+      fetchImpl: options.fetchImpl,
+      bearerFor: (sessionId) => auth.bearerFor(sessionId),
+      accountFor: (sessionId) => auth.kickAccount(sessionId),
+      clips: store,
+      montage: options.montage ?? stackKickClip,
+    });
+  }
+  const authMiddleware = createAuthMiddleware(auth);
+  const kickMiddleware = createKickMiddleware(listener);
+  const clipMiddleware = createClipMiddleware(store, {
     accountFor(req) {
       const session = auth.sessionFromId(readCookie(req.headers.cookie, SESSION_COOKIE));
       return auth.publicView(session).accounts;
@@ -223,13 +231,37 @@ function mount(server) {
       const account = session ? auth.kickAccount(session.id) : null;
       return account?.userId ? { ownerId: account.userId } : null;
     },
-  }));
+  });
+
+  function middleware(req, res, next) {
+    authMiddleware(req, res, () => {
+      kickMiddleware(req, res, () => {
+        clipMiddleware(req, res, next);
+      });
+    });
+  }
+
+  return {
+    middleware,
+    store,
+    auth,
+    listener,
+    close() {
+      listener.close();
+      auth.close();
+      store.close();
+    },
+  };
+}
+
+function mount(server) {
+  if (!sharedSite) sharedSite = createSiteMiddleware();
+  const site = sharedSite;
+  server.middlewares.use(site.middleware);
   server.httpServer?.once("close", () => {
-    store.close();
-    listener.close();
-    auth.close();
+    site.close();
+    if (sharedSite === site) sharedSite = null;
     shared = null;
-    sharedAuth = null;
   });
 }
 
