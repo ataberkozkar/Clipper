@@ -435,6 +435,7 @@ test("an allowed !clip posts Kick's clip and a same-origin vertical file without
     assert.equal(waited < opened && opened < trimmed && trimmed < montageAt && montageAt < chatAt, true);
     assert.equal(calls.some((call) => call.url === media || call.url.includes("playback")), false);
     const saved = await store.read("abc123abc123abcd");
+    assert.equal(saved.record.ownerId, "42");
     assert.equal(saved.record.video, true);
     assert.equal(saved.record.filename, "clipper-abc123abc123abcd.mp4");
     assert.equal(saved.body.subarray(4, 8).toString("ascii"), "ftyp");
@@ -729,6 +730,128 @@ test("a chat burst saves a one-day vertical short and does not post it in chat",
     now += PANEL_TTL_MS - LINK_TTL_MS;
     assert.equal(await store.read("abc123abc123abcd"), null);
   } finally {
+    await listener.settled();
+    listener.close();
+    store.close();
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("a second !clip is rejected while one montage is still in flight", async () => {
+  let release = () => {};
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  let waits = 0;
+  const chats = [];
+  const info = [];
+  const now = 1_700_000_000_000;
+  const clipId = "clip_01M7NY93KEKR2FRKCAMJJE8HT5";
+  const videoId = "01a1eb77-7548-7eb2-b09e-8ff7f882ce76";
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "clipper-busy-"));
+  const video = Buffer.alloc(20);
+  video.writeUInt32BE(20, 0);
+  video.write("ftyp", 4, "ascii");
+  video.write("isom", 8, "ascii");
+  const store = createClipStore({
+    directory,
+    now: () => now,
+    createId: () => "abc123abc123abcd",
+  });
+  const listener = createKickListener({
+    publicKey,
+    now: () => now,
+    delay: async () => {
+      waits += 1;
+      await gate;
+    },
+    fetchImpl: async (url, options = {}) => {
+      const target = String(url);
+      const method = options.method || "GET";
+      if (target.startsWith("https://api.kick.com/public/v1/events/subscriptions") && method === "POST") {
+        return jsonResponse(200, {
+          data: [{ name: "chat.message.sent", version: 1, subscription_id: "01HZ8X9K2M4N6P8Q0R2S4T6V8W", error: "" }],
+        });
+      }
+      if (target === "https://kick.com/api/v2/channels/ada_kick/info") {
+        info.push(target);
+        return jsonResponse(200, {
+          slug: "ada_kick",
+          livestream: { is_live: true, vod_id: videoId, session_title: "yayin" },
+        });
+      }
+      if (target === "https://web.kick.com/api/v1/clips" && method === "POST") {
+        return jsonResponse(200, { data: { id: clipId, source_duration: 600 } });
+      }
+      if (target === `https://web.kick.com/api/v1/clips/${clipId}/finalize` && method === "POST") {
+        return jsonResponse(200, { data: { id: clipId, title: "yayin" } });
+      }
+      if (target.startsWith("https://api.kick.com/public/v1/chat")) {
+        chats.push(JSON.parse(String(options.body)).content);
+        return jsonResponse(200, { message: "OK" });
+      }
+      throw new Error(`${method} ${target}`);
+    },
+    accountFor: () => ({
+      channel: "ada_kick",
+      userId: "42",
+      mode: "everyone",
+      assignees: [],
+    }),
+    bearerFor: async () => "kick-user-access",
+    clips: store,
+    montage: async () => ({ ok: true, bytes: video, layout: "detected", note: "bulundu" }),
+  });
+
+  async function send(messageId) {
+    const raw = eventBody({ user: "mod_efe" });
+    const timestamp = new Date(now).toISOString();
+    return listener.receive({
+      rawBody: Buffer.from(raw),
+      headers: {
+        messageId,
+        timestamp,
+        signature: signBody(messageId, timestamp, raw),
+        type: "chat.message.sent",
+        version: "1",
+      },
+    });
+  }
+
+  try {
+    const started = await listener.start({
+      sessionId: "s1",
+      channel: "ada_kick",
+      userId: "42",
+      origin: "http://127.0.0.1:5173",
+    });
+    assert.equal(started.started, true);
+    const first = await send("BUSYMSG2M4N6P8Q0R2S4T6V01");
+    assert.equal(first.status, 204);
+    for (let i = 0; i < 50 && waits < 1; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.equal(waits, 1);
+    assert.equal(info.length, 1);
+    const second = await send("BUSYMSG2M4N6P8Q0R2S4T6V02");
+    assert.equal(second.status, 204);
+    for (let i = 0; i < 50 && chats.length < 1; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.equal(chats.length, 1);
+    assert.match(chats[0], /zaten hazırlanıyor/);
+    assert.equal(chats[0].includes("/clips/"), false);
+    assert.equal(info.length, 1);
+    assert.equal(waits, 1);
+    release();
+    await listener.settled();
+    assert.equal(waits, 1);
+    assert.equal(info.length, 1);
+    assert.equal(chats.some((line) => line.includes(`https://kick.com/ada_kick/clips/${clipId}`)), true);
+    const saved = await store.read("abc123abc123abcd");
+    assert.equal(saved.record.ownerId, "42");
+  } finally {
+    release();
     await listener.settled();
     listener.close();
     store.close();

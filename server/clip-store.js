@@ -8,6 +8,7 @@ import { renderClipFile } from "../src/clip-file.js";
 export { renderClipFile };
 
 const ID_PATTERN = /^[a-f0-9]{16,64}$/;
+const OWNED_CAP = 8;
 
 function cleanGap(value) {
   if (typeof value !== "string") return "";
@@ -85,6 +86,39 @@ export function createClipStore({
     }
   }
 
+  function ownerId(value) {
+    if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) return String(value);
+    if (typeof value === "string" && /^[1-9]\d{0,18}$/.test(value)) return value;
+    return "";
+  }
+
+  async function ownedCount(owner) {
+    await ensure();
+    let names = [];
+    try {
+      names = await fs.readdir(directory);
+    } catch {
+      return 0;
+    }
+    let count = 0;
+    for (const name of names) {
+      if (!name.endsWith(".json")) continue;
+      try {
+        const record = JSON.parse(await fs.readFile(path.join(directory, name), "utf8"));
+        if (record?.ownerId === owner && typeof record.expiresAt === "number" && record.expiresAt > now()) {
+          count += 1;
+        }
+      } catch {
+        // A broken sidecar is not another clip.
+      }
+    }
+    return count;
+  }
+
+  function tooMany(owner) {
+    return { ok: false, code: "rate", message: "Bu kanalda çok klip var. Eskisi silinince yeniden dene." };
+  }
+
   async function allocateId() {
     await ensure();
     for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -110,6 +144,10 @@ export function createClipStore({
     const decision = decideClip(input);
     if (!decision.ok) return decision;
 
+    const owner = ownerId(input?.ownerId);
+    if (!owner) return { ok: false, code: "kick", message: "Önce Kick ile giriş yap." };
+    if (await ownedCount(owner) >= OWNED_CAP) return tooMany(owner);
+
     const id = await allocateId();
     const createdAt = now();
     const expiresAt = createdAt + ttlMs;
@@ -119,6 +157,7 @@ export function createClipStore({
       channel: decision.channel,
       user: decision.user,
       mode: decision.mode,
+      ownerId: owner,
       createdAt,
       expiresAt,
       ttlMs,
@@ -153,6 +192,9 @@ export function createClipStore({
     if (!looksLikeMp4(input?.bytes)) {
       return { ok: false, code: "video", message: "Video dosyası yok." };
     }
+    const owner = ownerId(input?.ownerId);
+    if (!owner) return { ok: false, code: "owner", message: "Kanal bağlı değil." };
+    if (await ownedCount(owner) >= OWNED_CAP) return tooMany(owner);
 
     const id = await allocateId();
     const createdAt = now();
@@ -164,6 +206,7 @@ export function createClipStore({
       channel: decision.channel,
       user: decision.user,
       mode: decision.mode,
+      ownerId: owner,
       createdAt,
       expiresAt,
       ttlMs,
@@ -192,12 +235,6 @@ export function createClipStore({
     };
   }
 
-  function ownerId(value) {
-    if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) return String(value);
-    if (typeof value === "string" && /^[1-9]\d{0,18}$/.test(value)) return value;
-    return "";
-  }
-
   function panelItem(record) {
     return {
       id: record.id,
@@ -221,6 +258,7 @@ export function createClipStore({
     if (!looksLikeMp4(input?.bytes)) {
       return { ok: false, code: "video", message: "Video dosyası yok." };
     }
+    if (await ownedCount(owner) >= OWNED_CAP) return tooMany(owner);
 
     const id = await allocateId();
     const createdAt = now();

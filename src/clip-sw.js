@@ -143,7 +143,7 @@ async function createFromNetworkOrBrowser(request) {
   try {
     const networked = await fetch(request.clone());
     const type = networked.headers.get("content-type") || "";
-    if (networked.ok && type.includes("application/json")) return networked;
+    if (type.includes("application/json") || type.includes("text/plain")) return networked;
   } catch {
     // GitHub Pages has no clip server. Fall through to the browser store.
   }
@@ -151,14 +151,14 @@ async function createFromNetworkOrBrowser(request) {
 }
 
 async function serveClip(id, request) {
-  const cached = await cachedClip(id);
-  if (cached) return cached;
   try {
     const networked = await fetch(request);
-    if (networked.ok) return networked;
+    return networked;
   } catch {
-    // No server on this host.
+    // No server on this host. A file kept in this browser can still open.
   }
+  const cached = await cachedClip(id);
+  if (cached) return cached;
   return textResponse(404, "Bu bağlantı çalışmıyor. Dosya yok ya da silindi.\n");
 }
 

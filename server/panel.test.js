@@ -161,6 +161,7 @@ test("the panel lists the kick user's shorts and deletes them after one day", as
       user: "efe",
       mode: "everyone",
       assignees: [],
+      ownerId: "42",
       bytes: video,
     });
     assert.equal(mine.expiresAt - mine.createdAt, PANEL_TTL_MS);
@@ -183,13 +184,22 @@ test("the panel lists the kick user's shorts and deletes them after one day", as
     assert.equal(JSON.stringify(panel.json).includes("typed_name"), false);
     assert.equal("ownerId" in panel.json.videos[0], false);
 
-    const file = await request(port, "GET", mine.url);
+    const anonymous = await request(port, "GET", mine.url);
+    assert.equal(anonymous.status, 401);
+    assert.equal(anonymous.type.includes("video/mp4"), false);
+    assert.equal(anonymous.text.includes("ftyp"), false);
+
+    const file = await request(port, "GET", mine.url, { cookie });
     assert.equal(file.status, 200);
     assert.equal(file.type.includes("video/mp4"), true);
     assert.equal(file.text.includes("ftyp"), true);
 
     profile = { userId: 7, slug: "Other_Kick" };
     const otherCookie = await kickLogin();
+    const stolen = await request(port, "GET", mine.url, { cookie: otherCookie });
+    assert.equal(stolen.status, 401);
+    assert.equal(stolen.text.includes("ftyp"), false);
+
     const otherPanel = await request(port, "GET", "/api/panel", { cookie: otherCookie });
     assert.equal(otherPanel.json.videos.length, 1);
     assert.equal(otherPanel.json.videos[0].id, theirs.id);

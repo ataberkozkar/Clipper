@@ -162,8 +162,13 @@ test("the stacked file is served from this origin and deleted on the store clock
     now: () => now,
     createId: () => "abc123abc123abcd",
   });
+  const ownerCookie = "clipper_sid=owner";
   const server = http.createServer((req, res) => {
-    createClipMiddleware(store)(req, res, () => {
+    createClipMiddleware(store, {
+      panelFor(req) {
+        return req.headers.cookie === ownerCookie ? { ownerId: "42" } : null;
+      },
+    })(req, res, () => {
       res.statusCode = 404;
       res.end("next");
     });
@@ -181,6 +186,7 @@ test("the stacked file is served from this origin and deleted on the store clock
       mode: "assigned",
       assignees: ["efe"],
       bytes,
+      ownerId: "42",
       layout: "detected",
       layoutNote: "Ekran üstte, kamera altta. Yüz kamerası ve ekran görüntüden bulundu.",
     });
@@ -188,18 +194,36 @@ test("the stacked file is served from this origin and deleted on the store clock
     assert.equal(saved.expiresAt - saved.createdAt, 1_000);
     assert.equal(LINK_TTL_MS, 30 * 60 * 1000);
 
-    const response = await new Promise((resolve, reject) => {
-      http.get(`http://127.0.0.1:${port}${saved.url}`, (res) => {
-        const chunks = [];
-        res.on("data", (chunk) => chunks.push(chunk));
-        res.on("end", () => resolve({
-          status: res.statusCode,
-          type: res.headers["content-type"],
-          disposition: res.headers["content-disposition"],
-          body: Buffer.concat(chunks),
-        }));
-      }).on("error", reject);
-    });
+    function fetchClip(cookie) {
+      return new Promise((resolve, reject) => {
+        const req = http.request({
+          hostname: "127.0.0.1",
+          port,
+          path: saved.url,
+          method: "GET",
+          headers: cookie ? { Cookie: cookie } : {},
+        }, (res) => {
+          const chunks = [];
+          res.on("data", (chunk) => chunks.push(chunk));
+          res.on("end", () => resolve({
+            status: res.statusCode,
+            type: res.headers["content-type"],
+            disposition: res.headers["content-disposition"],
+            body: Buffer.concat(chunks),
+          }));
+        });
+        req.on("error", reject);
+        req.end();
+      });
+    }
+
+    const locked = await fetchClip();
+    assert.equal(locked.status, 401);
+    assert.equal(locked.type.startsWith("text/plain"), true);
+    assert.equal(locked.body.equals(bytes), false);
+    assert.equal(locked.body.includes(Buffer.from("ftyp")), false);
+
+    const response = await fetchClip(ownerCookie);
     assert.equal(response.status, 200);
     assert.equal(response.type, "video/mp4");
     assert.match(response.disposition, /clipper-abc123abc123abcd\.mp4/);

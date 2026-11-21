@@ -20,21 +20,22 @@ async function listen(middleware) {
   return server;
 }
 
-function request(port, method, pathname, body) {
+function request(port, method, pathname, body, cookie) {
   return new Promise((resolve, reject) => {
     const payload = body === undefined ? null : JSON.stringify(body);
+    const headers = {};
+    if (payload) {
+      headers["Content-Type"] = "application/json";
+      headers["Content-Length"] = Buffer.byteLength(payload);
+    }
+    if (cookie) headers.Cookie = cookie;
     const req = http.request(
       {
         hostname: "127.0.0.1",
         port,
         path: pathname,
         method,
-        headers: payload
-          ? {
-              "Content-Type": "application/json",
-              "Content-Length": Buffer.byteLength(payload),
-            }
-          : {},
+        headers,
       },
       (res) => {
         const chunks = [];
@@ -74,7 +75,13 @@ test("the same-origin URL serves the file, then 404s after the test clock expire
     kick: { channel: "yayin_kick", clipMode: "assigned", assignees: ["mod_efe"] },
     twitch: { channel: "yayin_twitch", clipMode: "everyone", assignees: [] },
   };
-  const server = await listen(createClipMiddleware(store, { accountFor: () => linked }));
+  const ownerCookie = "clipper_sid=owner";
+  const server = await listen(createClipMiddleware(store, {
+    accountFor: () => linked,
+    panelFor(req) {
+      return req.headers.cookie === ownerCookie ? { ownerId: "42" } : null;
+    },
+  }));
   const port = server.address().port;
   try {
     const denied = await request(port, "POST", "/api/clips", {
@@ -95,13 +102,21 @@ test("the same-origin URL serves the file, then 404s after the test clock expire
       user: "mod_efe",
       mode: "everyone",
       assignees: [],
-    });
+    }, ownerCookie);
     assert.equal(created.status, 201);
     assert.equal(created.json.url, "/clips/abc123abc123ab01");
     assert.equal(created.json.url.includes("http"), false);
     assert.equal(LINK_TTL_MS, 30 * 60 * 1000);
 
-    const download = await request(port, "GET", created.json.url);
+    const locked = await request(port, "GET", created.json.url);
+    assert.equal(locked.status, 401);
+    assert.equal(locked.text.includes("yayin_kick"), false);
+    assert.equal(locked.text.includes("mod_efe"), false);
+    const stranger = await request(port, "GET", created.json.url, undefined, "clipper_sid=other");
+    assert.equal(stranger.status, 401);
+    assert.equal(stranger.text.includes("yayin_kick"), false);
+
+    const download = await request(port, "GET", created.json.url, undefined, ownerCookie);
     assert.equal(download.status, 200);
     assert.match(download.text, /bu sitenin kendi adresinde/);
     assert.match(download.text, /Gerçek bir yayın kaydı yok/);
@@ -116,10 +131,12 @@ test("the same-origin URL serves the file, then 404s after the test clock expire
       user: "herhangi_ad",
       mode: "assigned",
       assignees: [],
-    });
+    }, ownerCookie);
     assert.equal(outsider.status, 201);
     assert.match(outsider.json.url, /^\/clips\/[a-f0-9]{16,64}$/);
-    const outsiderFile = await request(port, "GET", outsider.json.url);
+    const outsiderLocked = await request(port, "GET", outsider.json.url);
+    assert.equal(outsiderLocked.status, 401);
+    const outsiderFile = await request(port, "GET", outsider.json.url, undefined, ownerCookie);
     assert.match(outsiderFile.text, /Kanal: yayin_twitch/);
     assert.equal(outsiderFile.text.includes("typed_name"), false);
 
@@ -129,15 +146,15 @@ test("the same-origin URL serves the file, then 404s after the test clock expire
       user: "mod_efe",
       mode: "assigned",
       assignees: ["mod_efe"],
-    });
+    }, ownerCookie);
     assert.equal(prefixed.status, 201);
     assert.equal(prefixed.json.url, "/Clipper/clips/abc123abc123ab03");
-    const prefixedFile = await request(port, "GET", prefixed.json.url);
+    const prefixedFile = await request(port, "GET", prefixed.json.url, undefined, ownerCookie);
     assert.equal(prefixedFile.status, 200);
     assert.match(prefixedFile.text, /İsteyen: mod_efe/);
 
     now += 1_000;
-    const expired = await request(port, "GET", created.json.url);
+    const expired = await request(port, "GET", created.json.url, undefined, ownerCookie);
     assert.equal(expired.status, 404);
     assert.match(expired.text, /silindi/);
     await assert.rejects(fs.stat(path.join(directory, "abc123abc123ab01.txt")));

@@ -58,7 +58,17 @@ function readBody(req) {
 
 function statusFor(code) {
   if (code === "denied") return 403;
+  if (code === "kick") return 401;
+  if (code === "rate") return 429;
   return 400;
+}
+
+function denyClip(res) {
+  res.statusCode = 401;
+  res.setHeader("Content-Type", "text/plain; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.end("Bu dosya yalnızca oturum açmış kanal sahibine açık.\n");
 }
 
 export function createClipMiddleware(store, options = {}) {
@@ -124,12 +134,19 @@ async function handle(store, accountFor, panelFor, req, res, next) {
 
     const accounts = await accountFor(req);
     const linked = accounts && typeof accounts === "object" ? accounts[input.platform] : null;
+    let owner = null;
+    try {
+      owner = await panelFor(req);
+    } catch {
+      owner = null;
+    }
     const created = await store.create({
       platform: input.platform,
       user: input.user,
       channel: linked?.channel ?? null,
       mode: linked?.clipMode === "everyone" ? "everyone" : "assigned",
       assignees: Array.isArray(linked?.assignees) ? linked.assignees : [],
+      ownerId: panelOwner(owner),
     });
     if (!created.ok) {
       sendJson(res, statusFor(created.code), {
@@ -157,6 +174,17 @@ async function handle(store, accountFor, panelFor, req, res, next) {
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
       res.setHeader("Cache-Control", "no-store");
       res.end("Bu bağlantı çalışmıyor. Dosya yok ya da silindi.\n");
+      return;
+    }
+    let viewer = null;
+    try {
+      viewer = await panelFor(req);
+    } catch {
+      viewer = null;
+    }
+    const ownerId = panelOwner({ ownerId: found.record.ownerId });
+    if (!ownerId || panelOwner(viewer) !== ownerId) {
+      denyClip(res);
       return;
     }
     const video = found.record.video === true;

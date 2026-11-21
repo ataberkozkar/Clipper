@@ -12,6 +12,7 @@ const assigned = {
   user: "efe",
   mode: "assigned",
   assignees: ["efe"],
+  ownerId: "42",
 };
 
 async function tempDir() {

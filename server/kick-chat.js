@@ -20,6 +20,7 @@ const DENIED_TEXT = "Bu sohbette !clip yalnızca atanan kişilerde.";
 const WINDOW_TEXT = `Kick klip hazır. ${CLIP_BEFORE_MS / 1000} saniye önce, ${CLIP_AFTER_MS / 1000} saniye sonra.`;
 const OFFLINE_TEXT = "Kanal yayında değil, klip yok.";
 const RATE_TEXT = "Kick klip sınırı. Biraz sonra tekrar dene.";
+const BUSY_TEXT = "Bu kanalda bir klip zaten hazırlanıyor.";
 const FAIL_TEXT = "Kick klip oluşturamadı.";
 const READY_LIMIT = 100;
 
@@ -123,6 +124,7 @@ export function createKickListener({
   const pending = new Set();
   const jobs = new Set();
   const scorers = new Map();
+  const montageChannels = new Set();
   const abort = new AbortController();
   let cachedKey = null;
   let pendingKey = null;
@@ -312,17 +314,28 @@ export function createKickListener({
     return FAIL_TEXT;
   }
 
+  function claimMontage(channel) {
+    if (typeof channel !== "string" || !channel || montageChannels.has(channel)) return false;
+    montageChannels.add(channel);
+    return true;
+  }
+
   function startPeak(row, account, peak) {
     if (!clips || typeof clips.savePanel !== "function" || typeof montage !== "function") return;
+    if (!claimMontage(account.channel)) return;
     const job = (async () => {
-      const token = typeof bearerFor === "function" ? await bearerFor(row.sessionId) : "";
-      if (!token) return;
-      await publishPeak({
-        token,
-        channel: account.channel,
-        ownerId: account.userId,
-        score: peak.score,
-      });
+      try {
+        const token = typeof bearerFor === "function" ? await bearerFor(row.sessionId) : "";
+        if (!token) return;
+        await publishPeak({
+          token,
+          channel: account.channel,
+          ownerId: account.userId,
+          score: peak.score,
+        });
+      } finally {
+        montageChannels.delete(account.channel);
+      }
     })().catch(() => {
       // The burst is already scored. Another moment can try after the cooldown.
     });
@@ -417,64 +430,75 @@ export function createKickListener({
       assignees: decision.assignees,
       origin: row.origin,
       messageId,
+      ownerId: account.userId,
     }).finally(() => pending.delete(messageId));
     jobs.add(job);
     job.finally(() => jobs.delete(job));
     return { status: 204, remember: false };
   }
 
-  async function publishClip({ token, channel, user, mode, assignees, origin, messageId }) {
-    let created;
-    try {
-      created = await clip({
-        fetchImpl,
-        accessToken: token,
-        channel,
-        delay: delay ?? undefined,
-        signal: abort.signal,
-      });
-    } catch {
-      created = { ok: false, code: "clip" };
-    }
-    if (abort.signal.aborted || created?.code === "closed") return;
-    if (!created?.ok || typeof created.url !== "string" || !created.url.startsWith("https://kick.com/")) {
-      const posted = await postChat(token, failureText(created?.code)).catch(() => false);
+  async function publishClip({ token, channel, user, mode, assignees, origin, messageId, ownerId }) {
+    if (!claimMontage(channel)) {
+      const posted = await postChat(token, BUSY_TEXT).catch(() => false);
       if (posted) remember(messageId);
       return;
     }
-    let downloadUrl = "";
-    if (clips && typeof montage === "function") {
+    try {
+      let created;
       try {
-        const stacked = await montage({
-          pageUrl: created.url,
+        created = await clip({
           fetchImpl,
+          accessToken: token,
+          channel,
+          delay: delay ?? undefined,
           signal: abort.signal,
         });
-        if (stacked?.ok && Buffer.isBuffer(stacked.bytes)) {
-          const saved = await clips.saveVideo({
-            platform: "kick",
-            channel,
-            user,
-            mode,
-            assignees,
-            bytes: stacked.bytes,
-            layout: stacked.layout,
-            layoutNote: stacked.note,
-          });
-          if (saved?.ok) downloadUrl = `${origin}/clips/${saved.id}`;
-        }
       } catch {
-        downloadUrl = "";
+        created = { ok: false, code: "clip" };
       }
+      if (abort.signal.aborted || created?.code === "closed") return;
+      if (!created?.ok || typeof created.url !== "string" || !created.url.startsWith("https://kick.com/")) {
+        const posted = await postChat(token, failureText(created?.code)).catch(() => false);
+        if (posted) remember(messageId);
+        return;
+      }
+      let downloadUrl = "";
+      if (clips && typeof montage === "function") {
+        try {
+          const stacked = await montage({
+            pageUrl: created.url,
+            fetchImpl,
+            signal: abort.signal,
+          });
+          if (stacked?.ok && Buffer.isBuffer(stacked.bytes)) {
+            const saved = await clips.saveVideo({
+              platform: "kick",
+              channel,
+              user,
+              mode,
+              assignees,
+              ownerId,
+              bytes: stacked.bytes,
+              layout: stacked.layout,
+              layoutNote: stacked.note,
+            });
+            if (saved?.ok) downloadUrl = `${origin}/clips/${saved.id}`;
+          }
+        } catch {
+          downloadUrl = "";
+        }
+      }
+      const content = verticalClipMessage({ kickUrl: created.url, downloadUrl });
+      const posted = await postChat(token, content).catch(() => false);
+      if (!posted) {
+        hold(messageId, content);
+        return;
+      }
+      ready.delete(messageId);
+      remember(messageId);
+    } finally {
+      montageChannels.delete(channel);
     }
-    const content = verticalClipMessage({ kickUrl: created.url, downloadUrl });
-    const posted = await postChat(token, content).catch(() => false);
-    if (!posted) {
-      hold(messageId, content);
-      return;
-    }
-    ready.delete(messageId);
-    remember(messageId);
   }
 
   async function settled() {
@@ -489,6 +513,7 @@ export function createKickListener({
     ready.clear();
     pending.clear();
     inflight.clear();
+    montageChannels.clear();
     cachedKey = null;
   }
 
