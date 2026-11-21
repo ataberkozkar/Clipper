@@ -2,6 +2,9 @@ node_modules
 dist
 data
 .vite
+.next
+public/assets
+public/clip-sw.js
 .DS_Store
 *.local
 .env

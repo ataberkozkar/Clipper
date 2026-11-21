@@ -1,9 +1,12 @@
 import { handlePublished } from "../../../../server/published.js";
 
-export function GET(request) {
-  return handlePublished(request);
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export function GET(request, context) {
+  return handlePublished(request, context);
 }
 
-export function POST(request) {
-  return handlePublished(request);
+export function POST(request, context) {
+  return handlePublished(request, context);
 }

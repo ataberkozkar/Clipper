@@ -4,6 +4,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { connectControl } from "../src/auth-client.js";
 import { createHostServer } from "./host.js";
 import { createPublishedHandler } from "./published.js";
 
@@ -89,13 +90,21 @@ test("panel, webhook, oauth, and clip routes answer as themselves", async () => 
   });
 });
 
-test("the session route reads Kick credentials from the environment", async () => {
-  const previousId = process.env.KICK_CLIENT_ID;
-  const previousSecret = process.env.KICK_CLIENT_SECRET;
+test("the session route reads Kick and Google credentials when the request is handled", async () => {
+  const previous = {
+    KICK_CLIENT_ID: process.env.KICK_CLIENT_ID,
+    KICK_CLIENT_SECRET: process.env.KICK_CLIENT_SECRET,
+    GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
+    GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
+  };
+  const googleSecret = "google-secret-value";
   process.env.KICK_CLIENT_ID = CLIENT_ID;
   process.env.KICK_CLIENT_SECRET = SECRET;
+  process.env.GOOGLE_CLIENT_ID = "google-client";
+  process.env.GOOGLE_CLIENT_SECRET = googleSecret;
   try {
     const { closePublished } = await import("./published.js");
+    closePublished();
     const route = await import("../app/api/auth/session/route.js");
     const response = await route.GET(new Request("https://clipper.apps.grok.bot/api/auth/session"));
     const type = response.headers.get("content-type") || "";
@@ -104,13 +113,43 @@ test("the session route reads Kick credentials from the environment", async () =
     assert.equal(response.status, 200);
     assert.equal(type.startsWith("application/json"), true);
     assert.equal(body.providers.kick.configured, true);
+    assert.equal(body.providers.google.configured, true);
+    assert.equal(connectControl("kick", {
+      configured: body.providers.kick.configured,
+      signedIn: body.signedIn,
+    }).text, "Kick ile giriş yap");
     assert.equal(text.includes(SECRET), false);
+    assert.equal(text.includes(googleSecret), false);
+
+    delete process.env.KICK_CLIENT_ID;
+    delete process.env.KICK_CLIENT_SECRET;
+    delete process.env.GOOGLE_CLIENT_ID;
+    delete process.env.GOOGLE_CLIENT_SECRET;
+    const fromHost = await route.GET(new Request("https://clipper.apps.grok.bot/api/auth/session"), {
+      env: {
+        KICK_CLIENT_ID: CLIENT_ID,
+        KICK_CLIENT_SECRET: SECRET,
+        GOOGLE_CLIENT_ID: "google-client",
+        GOOGLE_CLIENT_SECRET: googleSecret,
+      },
+    });
+    const hostText = await fromHost.text();
+    const hostBody = JSON.parse(hostText);
+    assert.equal(fromHost.headers.get("content-type").startsWith("application/json"), true);
+    assert.equal(hostBody.providers.kick.configured, true);
+    assert.equal(hostBody.providers.google.configured, true);
+    assert.equal(connectControl("kick", {
+      configured: hostBody.providers.kick.configured,
+      signedIn: hostBody.signedIn,
+    }).text, "Kick ile giriş yap");
+    assert.equal(hostText.includes(SECRET), false);
+    assert.equal(hostText.includes(googleSecret), false);
     closePublished();
   } finally {
-    if (previousId === undefined) delete process.env.KICK_CLIENT_ID;
-    else process.env.KICK_CLIENT_ID = previousId;
-    if (previousSecret === undefined) delete process.env.KICK_CLIENT_SECRET;
-    else process.env.KICK_CLIENT_SECRET = previousSecret;
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
   }
 });
 
@@ -135,6 +174,8 @@ test("the published route modules call the same handler", async () => {
     const route = await import(specifier);
     assert.equal(typeof route.GET, "function");
     assert.equal(typeof route.POST, "function");
+    assert.equal(route.runtime, "nodejs");
+    assert.equal(route.dynamic, "force-dynamic");
     assert.equal(typeof route[method], "function");
   }
 });

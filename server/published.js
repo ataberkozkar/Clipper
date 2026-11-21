@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { EventEmitter } from "node:events";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,7 +33,7 @@ async function readLimited(request) {
 
 /**
  * Run the site middleware for one Web Request and return its Web Response.
- * The published host calls this from `app/**\/route.js`. It does not serve the HTML shell.
+ * The published Next server calls this on each request. It does not serve the HTML shell.
  */
 export async function dispatchRequest(middleware, request) {
   const url = requestUrl(request);
@@ -114,13 +115,45 @@ export async function dispatchRequest(middleware, request) {
   return new Response(empty ? null : res._body, { status, headers: responseHeaders });
 }
 
+const HOST_ENV_KEYS = [
+  "KICK_CLIENT_ID",
+  "KICK_CLIENT_SECRET",
+  "GOOGLE_CLIENT_ID",
+  "GOOGLE_CLIENT_SECRET",
+  "TWITCH_CLIENT_ID",
+  "TWITCH_CLIENT_SECRET",
+];
+
+const hostEnvStore = new AsyncLocalStorage();
+
+function hostBag(value, depth = 0) {
+  if (!value || typeof value !== "object" || depth > 2) return null;
+  if (HOST_ENV_KEYS.some((key) => typeof value[key] === "string" && value[key].trim())) return value;
+  return hostBag(value.env, depth + 1);
+}
+
 /**
- * One published-host handler. `env` is where `KICK_CLIENT_ID` and
- * `KICK_CLIENT_SECRET` are read. Nothing in this module stores those values.
+ * Credentials are read when a request is handled. A value on the host's
+ * request env wins; otherwise the current process environment is used.
+ * The strings themselves are never copied into this module.
+ */
+const liveEnv = new Proxy({}, {
+  get(_target, prop) {
+    if (typeof prop !== "string") return undefined;
+    const extra = hostEnvStore.getStore();
+    if (extra && typeof extra[prop] === "string" && extra[prop].trim()) return extra[prop];
+    const value = process.env[prop];
+    return typeof value === "string" ? value : undefined;
+  },
+});
+
+/**
+ * One published-host handler. `env` is where the Kick and Google client
+ * id and secret are read. Nothing in this module stores those values.
  */
 export function createPublishedHandler(options = {}) {
   const site = options.site ?? createSiteMiddleware({
-    env: options.env,
+    env: options.env ?? liveEnv,
     store: options.store,
     directory: options.directory ?? (options.store ? undefined : path.join(ROOT, "data", "clips")),
     fetchImpl: options.fetchImpl,
@@ -134,9 +167,9 @@ export function createPublishedHandler(options = {}) {
 
 let sharedHandler = null;
 
-export function handlePublished(request) {
-  sharedHandler ??= createPublishedHandler();
-  return sharedHandler(request);
+export function handlePublished(request, hostContext) {
+  sharedHandler ??= createPublishedHandler({ env: liveEnv });
+  return hostEnvStore.run(hostBag(hostContext), () => sharedHandler(request));
 }
 
 export function closePublished() {
