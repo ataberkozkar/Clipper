@@ -106,7 +106,13 @@ test("the session route reads Kick and Google credentials when the request is ha
     const { closePublished } = await import("./published.js");
     closePublished();
     const route = await import("../app/api/auth/session/route.js");
+    const hostRoute = await import("../api/auth/session.js");
     const response = await route.GET(new Request("https://clipper.apps.grok.bot/api/auth/session"));
+    const hostResponse = await hostRoute.GET(new Request("https://clipper.apps.grok.bot/api/auth/session"));
+    const hostOnly = JSON.parse(await hostResponse.text());
+    assert.equal(hostResponse.headers.get("content-type").startsWith("application/json"), true);
+    assert.equal(hostOnly.providers.kick.configured, true);
+    assert.equal(hostOnly.providers.google.configured, true);
     const type = response.headers.get("content-type") || "";
     const text = await response.text();
     const body = JSON.parse(text);
@@ -169,6 +175,10 @@ test("the published route modules call the same handler", async () => {
     ["../app/api/clips/route.js", "POST"],
     ["../app/clips/[id]/route.js", "GET"],
     ["../app/kick/webhook/route.js", "POST"],
+    ["../api/auth/session.js", "GET"],
+    ["../api/oauth/kick.js", "GET"],
+    ["../api/kick/webhook.js", "POST"],
+    ["../api/clip-files/[id].js", "GET"],
   ];
   for (const [specifier, method] of routes) {
     const route = await import(specifier);

@@ -1,0 +1,7 @@
+{
+  "rewrites": [
+    { "source": "/oauth/kick", "destination": "/api/oauth/kick" },
+    { "source": "/kick/webhook", "destination": "/api/kick/webhook" },
+    { "source": "/clips/:id", "destination": "/api/clip-files/:id" }
+  ]
+}
