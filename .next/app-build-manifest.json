@@ -63,13 +63,6 @@
       "static/chunks/main-app-183449bf2c2f43c9.js",
       "static/chunks/app/api/auth/twitch/start/route-917d6b4812437111.js"
     ],
-    "/api/auth/kick/callback/route": [
-      "static/chunks/webpack-cf8e54af1fb67e68.js",
-      "static/chunks/4bd1b696-c023c6e3521b1417.js",
-      "static/chunks/255-73938ce8a8eac1ad.js",
-      "static/chunks/main-app-183449bf2c2f43c9.js",
-      "static/chunks/app/api/auth/kick/callback/route-917d6b4812437111.js"
-    ],
     "/api/panel/route": [
       "static/chunks/webpack-cf8e54af1fb67e68.js",
       "static/chunks/4bd1b696-c023c6e3521b1417.js",
@@ -104,6 +97,13 @@
       "static/chunks/255-73938ce8a8eac1ad.js",
       "static/chunks/main-app-183449bf2c2f43c9.js",
       "static/chunks/app/api/auth/kick/start/route-917d6b4812437111.js"
+    ],
+    "/api/auth/kick/callback/route": [
+      "static/chunks/webpack-cf8e54af1fb67e68.js",
+      "static/chunks/4bd1b696-c023c6e3521b1417.js",
+      "static/chunks/255-73938ce8a8eac1ad.js",
+      "static/chunks/main-app-183449bf2c2f43c9.js",
+      "static/chunks/app/api/auth/kick/callback/route-917d6b4812437111.js"
     ],
     "/dashboard/page": [
       "static/chunks/webpack-cf8e54af1fb67e68.js",
