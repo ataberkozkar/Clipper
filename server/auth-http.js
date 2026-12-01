@@ -136,6 +136,13 @@ function pageLocation(origin, query) {
   for (const [key, value] of Object.entries(query)) {
     if (value) url.searchParams.set(key, value);
   }
+  
+  // auth_linked varsa dashboard'a yönlendir (OAuth giriş sonrası)
+  if (query.auth_linked === "kick") {
+    url.pathname = "/dashboard";
+    return url.toString();
+  }
+  
   url.hash = "hesaplar";
   return url.toString();
 }

@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clipper Dashboard - Mock Görünüm</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: white;
+      min-height: 100vh;
+    }
+
+    .header {
+      background: rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(6, 182, 212, 0.3);
+      padding: 1.25rem 1.5rem;
+    }
+
+    .header-content {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .logo {
+      font-size: 1.5rem;
+      font-weight: bold;
+      color: #22d3ee;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .user-status {
+      font-size: 0.875rem;
+      color: #cbd5e1;
+    }
+
+    .logout-btn {
+      padding: 0.5rem 1.25rem;
+      background: rgba(239, 68, 68, 0.2);
+      hover:rgba(239, 68, 68, 0.3);
+      border-radius: 0.5rem;
+      text-decoration: none;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: white;
+      transition: background 0.2s ease;
+    }
+
+    .logout-btn:hover {
+      background: rgba(239, 68, 68, 0.3);
+    }
+
+    .main-content {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+    }
+
+    .user-profile {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 0.75rem;
+      padding: 1.5rem;
+      border: 1px solid rgba(6, 182, 212, 0.3);
+      margin-bottom: 1.5rem;
+    }
+
+    .user-profile h2 {
+      color: #22d3ee;
+      font-size: 1.25rem;
+      margin-bottom: 1rem;
+    }
+
+    .profile-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .profile-item {
+      background: rgba(15, 23, 42, 0.3);
+      padding: 1rem;
+      border-radius: 0.5rem;
+    }
+
+    .profile-item label {
+      display: block;
+      font-size: 0.75rem;
+      color: #64748b;
+      margin-bottom: 0.25rem;
+    }
+
+    .profile-item span {
+      font-size: 1.125rem;
+      font-weight: 500;
+    }
+
+    .clips-section {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 0.75rem;
+      padding: 1.5rem;
+      border: 1px solid rgba(6, 182, 212, 0.3);
+    }
+
+    .clips-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.5rem;
+    }
+
+    .clips-count {
+      padding: 0.5rem 1rem;
+      background: rgba(6, 182, 212, 0.2);
+      border-radius: 0.5rem;
+      font-size: 0.875rem;
+      font-weight: 500;
+    }
+
+    .clips-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .clip-card {
+      background: rgba(15, 23, 42, 0.3);
+      border-radius: 0.75rem;
+      padding: 1.25rem;
+      border: 1px solid rgba(6, 182, 212, 0.2);
+      transition: all 0.2s ease;
+    }
+
+    .clip-card:hover {
+      border-color: rgba(6, 182, 212, 0.4);
+    }
+
+    .clip-url {
+      color: #22d3ee;
+      font-size: 0.875rem;
+      margin-bottom: 0.75rem;
+      display: block;
+      text-decoration: none;
+    }
+
+    .clip-url:hover {
+      text-decoration: underline;
+    }
+
+    .clip-title {
+      font-weight: 500;
+      margin-bottom: 0.5rem;
+      line-clamp: 2;
+    }
+
+    .clip-info {
+      font-size: 0.75rem;
+      color: #64748b;
+    }
+
+    .footer {
+      text-align: center;
+      padding: 2rem;
+      color: #64748b;
+      font-size: 0.875rem;
+    }
+
+    @media (max-width: 768px) {
+      .profile-grid {
+        grid-template-columns: 1fr;
+      }
+      
+      .clips-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <header class="header">
+    <div class="header-content">
+      <h1 class="logo">📋 Dashboard</h1>
+      <div class="header-actions">
+        <span class="user-status">Giriş Yapıldı: MockUser (MockUser)</span>
+        <a href="#" class="logout-btn" onclick="alert('Çıkış işlemi - bu bir mock demodur')">Çıkış Yap</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <!-- User Profile -->
+    <section class="user-profile">
+      <h2>👤 Kullanıcı Profili</h2>
+      <div class="profile-grid">
+        <div class="profile-item">
+          <label>Kullanıcı Adı</label>
+          <span>MockUser</span>
+        </div>
+        <div class="profile-item">
+          <label>User ID</label>
+          <span style="font-family: monospace; background: rgba(15, 23, 42, 0.6); padding: 0.25rem 0.5rem; border-radius: 0.25rem; font-size: 0.875rem;">user-mock-123</span>
+        </div>
+        <div class="profile-item">
+          <label>Platform</label>
+          <span>Kick</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Clips List -->
+    <section class="clips-section">
+      <div class="clips-header">
+        <h2 style="color: #22d3ee; font-size: 1.25rem;">🎬 Alınan Klipler</h2>
+        <span class="clips-count">3 klip</span>
+      </div>
+
+      <div class="clips-grid">
+        <!-- Clip 1 -->
+        <div class="clip-card">
+          <a href="#" class="clip-url" onclick="alert('Klip URL: https://kick.com/mockuser/clip/001')">
+            clip-001
+          </a>
+          <h3 class="clip-title">En iyi golleri kaçırdınız mı? 🎯 | ⚽ ⚽ #goal #fifa25</h3>
+          <div class="clip-info">
+            FIFA 25'de kaçırılan en iyi goller derlemesi!<br>
+            1,234 görüntüleme • 2 saat önce
+          </div>
+        </div>
+
+        <!-- Clip 2 -->
+        <div class="clip-card">
+          <a href="#" class="clip-url" onclick="alert('Klip URL: https://kick.com/mockuser/clip/002')">
+            clip-002
+          </a>
+          <h3 class="clip-title">İnanılmaz bir buz pateni sergiledi! ❄️ ⛸️ #hockey #nfl</h3>
+          <div class="clip-info">
+            NBA oyuncusunun buz pateni yeteneği!<br>
+            892 görüntüleme • 5 saat önce
+          </div>
+        </div>
+
+        <!-- Clip 3 -->
+        <div class="clip-card">
+          <a href="#" class="clip-url" onclick="alert('Klip URL: https://kick.com/mockuser/clip/003')">
+            clip-003
+          </a>
+          <h3 class="clip-title">Köpekleri besle ve büyüt! 🐶 #gta6 #gaming</h3>
+          <div class="clip-info">
+            GTA 6'da köpek eğitimi rehberi.<br>
+            5,678 görüntüleme • 1 gün önce
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    Clipper Dashboard v1.0.0 (Mock Mode)
+  </footer>
+
+  <script>
+    // Mock data - gerçek API'ler çalışmıyor
+    console.log('%c Clipper Dashboard Mock Görünüm', 'color: #22d3ee; font-weight: bold;');
+    console.log('%c Bu sayfa, Node.js yüklü olmadığı için gösterilen mock (demo) versiyondur.', 'color: #94a3b8;');
+    console.log('%c Gerçek uygulamanın dashboard/\(page.jsx dosyasında implement edilmiş API endpoints şunlardır:', 'color: #22d3ee; font-weight: bold;');
+    console.log('  - /api/session/me → Kullanıcı oturum bilgisi döndürür');
+    console.log('  - /api/clips → Alınan klipler listesi döndürür');
+    console.log('%c Mock session dosyası (.mock-session.json) formatı:', 'color: #22d3ee; font-weight: bold;');
+    console.log(JSON.stringify({
+      iat: 1733068800,
+      exp: 1733155200,
+      data: {
+        id: "user-mock-123",
+        username: "mock-user-test",
+        avatar: "https://via.placeholder.com/100.png?text=Mock"
+      }
+    }, null, 2));
+  </script>
+</body>
+</html>

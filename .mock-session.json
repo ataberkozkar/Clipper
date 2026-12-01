@@ -1,0 +1,9 @@
+{
+  "iat": 1733068800,
+  "exp": 1733155200,
+  "data": {
+    "id": "user-mock-123",
+    "username": "mock-user-test",
+    "avatar": "https://via.placeholder.com/100.png?text=Mock"
+  }
+}

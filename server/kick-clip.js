@@ -2,9 +2,9 @@ import { normalizeName } from "../src/accounts.js";
 import { CLIP_AFTER_MS, CLIP_BEFORE_MS, CLIP_TOTAL_MS } from "../src/clips.js";
 
 /** Kick's clip slider and chat command both reject anything outside this range. */
-export const KICK_CLIP_MIN_SECONDS = 10;
+export const KICK_CLIP_MIN_SECONDS = 15;
 export const KICK_CLIP_MAX_SECONDS = CLIP_TOTAL_MS / 1000;
-/** How long to wait so the streamed buffer includes the 90 seconds after !clip. */
+/** How long to wait so the streamed buffer includes the 15 seconds after !clip. */
 export const KICK_CLIP_WAIT_MS = CLIP_AFTER_MS;
 
 const CHANNEL_INFO = "https://kick.com/api/v2/channels/";
@@ -13,11 +13,11 @@ const CLIP_ID = /^clip_[0-9A-HJKMNP-TV-Z]{26}$/;
 const VIDEO_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Last 180 seconds of a buffer whose end is "now".
+ * Last 30 seconds of a buffer whose end is "now".
  * Call this only after waiting {@link KICK_CLIP_WAIT_MS}. Kick's buffer holds
  * video that has already been streamed, so at the command the end is the
- * command itself and the following 90 seconds are not in it. After the wait,
- * the end is 90 seconds after the command, and this trim starts 90 seconds
+ * command itself and the following 15 seconds are not in it. After the wait,
+ * the end is 15 seconds after the command, and this trim starts 15 seconds
  * before the command.
  */
 export function kickClipWindow(sourceDuration) {

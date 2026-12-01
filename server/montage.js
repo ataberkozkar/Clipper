@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { combineLayouts, detectLayout, layoutNote } from "./layout.js";
+import { CLIP_TOTAL_MS } from "../src/clips.js";
 
 const CLIP_ID = /^clip_[0-9A-HJKMNP-TV-Z]{26}$/;
 const MEDIA_HOSTS = new Set(["clips.kick.com"]);
@@ -233,7 +234,7 @@ async function downloadClip(mediaUrl, outputPath, signal) {
     "-y",
     "-v", "error",
     "-i", mediaUrl,
-    "-t", "180",
+    "-t", `${CLIP_TOTAL_MS / 1000}`,
     "-map", "0:v:0",
     "-map", "0:a:0?",
     "-c:v", "libx264",
