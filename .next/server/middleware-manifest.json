@@ -1,0 +1,67 @@
+{
+  "version": 3,
+  "middleware": {},
+  "functions": {
+    "/api/clips/route": {
+      "files": [
+        "server/server-reference-manifest.js",
+        "server/app/api/clips/route_client-reference-manifest.js",
+        "server/middleware-build-manifest.js",
+        "server/middleware-react-loadable-manifest.js",
+        "server/next-font-manifest.js",
+        "server/interception-route-rewrite-manifest.js",
+        "server/edge-runtime-webpack.js",
+        "server/edge-chunks/942.js",
+        "server/app/api/clips/route.js"
+      ],
+      "name": "app/api/clips/route",
+      "page": "/api/clips/route",
+      "matchers": [
+        {
+          "regexp": "^/api/clips$",
+          "originalSource": "/api/clips"
+        }
+      ],
+      "wasm": [],
+      "assets": [],
+      "env": {
+        "__NEXT_BUILD_ID": "dmqlXMt39SaOQlbe3bH6A",
+        "NEXT_SERVER_ACTIONS_ENCRYPTION_KEY": "ItGNdXwfk5Xyr9vJQE2+u1gjhMBuvadVyf8PsNnItXQ=",
+        "__NEXT_PREVIEW_MODE_ID": "92e11908933a5fb7bb21bb305a41b240",
+        "__NEXT_PREVIEW_MODE_SIGNING_KEY": "85b528f0d8e1061f5edf59acc28a449dfbc5c87f35be6d9b0d0fe3c37f0c0dd4",
+        "__NEXT_PREVIEW_MODE_ENCRYPTION_KEY": "707b58a1446fd35b84f67996fc7db733442489b169d93b367a340ac8096d61c8"
+      }
+    },
+    "/api/session/me/route": {
+      "files": [
+        "server/server-reference-manifest.js",
+        "server/app/api/session/me/route_client-reference-manifest.js",
+        "server/middleware-build-manifest.js",
+        "server/middleware-react-loadable-manifest.js",
+        "server/next-font-manifest.js",
+        "server/interception-route-rewrite-manifest.js",
+        "server/edge-runtime-webpack.js",
+        "server/edge-chunks/942.js",
+        "server/app/api/session/me/route.js"
+      ],
+      "name": "app/api/session/me/route",
+      "page": "/api/session/me/route",
+      "matchers": [
+        {
+          "regexp": "^/api/session/me$",
+          "originalSource": "/api/session/me"
+        }
+      ],
+      "wasm": [],
+      "assets": [],
+      "env": {
+        "__NEXT_BUILD_ID": "dmqlXMt39SaOQlbe3bH6A",
+        "NEXT_SERVER_ACTIONS_ENCRYPTION_KEY": "ItGNdXwfk5Xyr9vJQE2+u1gjhMBuvadVyf8PsNnItXQ=",
+        "__NEXT_PREVIEW_MODE_ID": "92e11908933a5fb7bb21bb305a41b240",
+        "__NEXT_PREVIEW_MODE_SIGNING_KEY": "85b528f0d8e1061f5edf59acc28a449dfbc5c87f35be6d9b0d0fe3c37f0c0dd4",
+        "__NEXT_PREVIEW_MODE_ENCRYPTION_KEY": "707b58a1446fd35b84f67996fc7db733442489b169d93b367a340ac8096d61c8"
+      }
+    }
+  },
+  "sortedMiddleware": []
+}

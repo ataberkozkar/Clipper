@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="tr" translate="no">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clipper — YouTube Short</title>
+    <meta
+      name="description"
+      content="Moderatör !clip yazar. Bot bekler. Kick’in kendi klibi komuttan 90 saniye önce ve 90 saniye sonra kesilir. Ekran üstte, kamera altta."
+    />
+    <meta name="theme-color" content="#efe6d6" />
+    <meta name="google" content="notranslate" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" crossorigin src="/assets/main-eSMyaXRt.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/accounts-Mbsxk8RB.js">
+    <link rel="stylesheet" crossorigin href="/assets/main-BylCFBQq.css">
+  </head>
+  <body>
+    <a class="skip" href="#icerik">İçeriğe geç</a>
+    <header class="site-header">
+      <a class="logo" href="#top">Clipper</a>
+    </header>
+
+    <main id="icerik">
+      <section class="hero" id="top">
+        <div class="wrap quiet">
+          <div class="quiet-copy">
+            <p class="kicker">YouTube Short</p>
+            <h1>Ekran üstte, kamera altta.</h1>
+            <p class="lede">
+              Moderatör sohbete !clip yazar. Bot bekler. Kick’in kendi klibi,
+              komuttan 90 saniye önce ve 90 saniye sonra kesilir. Ekran üstte,
+              kamera altta durur. Sohbet bir anda coşunca o anın Short’u
+              panelde durur ve bir gün sonra silinir.
+            </p>
+          </div>
+          <figure class="stack-figure">
+            <img
+              src="/stack.svg"
+              width="360"
+              height="640"
+              alt="Dikey Short: üst yarı ekran, alt yarı yüz kamerası."
+            />
+          </figure>
+        </div>
+      </section>
+
+      <section class="accounts" id="hesaplar" aria-labelledby="hesaplar-title" data-signed-in="false" data-auth="loading" aria-busy="true">
+        <div class="wrap">
+          <p class="kicker">Hesap</p>
+          <h2 id="hesaplar-title">Kick ile giriş yap.</h2>
+          <p class="lede">
+            Kick hesabınla giriş yap. Kanal, Kick oturumundan gelir. Kanal adı yazmak bağlantı sayılmaz.
+          </p>
+          <p class="persist-warning" data-auth-banner hidden></p>
+
+          <article class="account-card" data-platform="kick" data-connected="false" aria-labelledby="kick-title">
+            <div class="account-top">
+              <span class="num">kanal</span>
+              <p class="status-pill" data-pill>
+                <span class="sr-only">Kick durumu: </span>
+                <span data-pill-text>bağlı değil</span>
+              </p>
+            </div>
+            <h3 id="kick-title">Kick</h3>
+            <p class="account-offline" data-offline>
+              Kanal durumu kontrol ediliyor.
+            </p>
+            <p class="account-channel" data-channel-line hidden>
+              <span>kanal</span>
+              <strong data-channel-name></strong>
+            </p>
+            <p class="account-source" data-channel-source hidden>Kick oturumundan</p>
+            <div class="account-actions">
+              <button class="btn" type="button" data-connect disabled data-connect-state="loading">Kontrol ediliyor</button>
+              <button class="btn" type="button" data-disconnect hidden>Bağlantıyı kes</button>
+            </div>
+            <fieldset class="mode-choice" data-mode-choice hidden>
+              <legend>Kim <span class="cmd-inline">!clip</span> yazabilir</legend>
+              <div class="mode-options">
+                <label class="mode-option">
+                  <input type="radio" name="kick-clip-mode" value="assigned" data-clip-mode checked />
+                  <span>Belirli kişiler</span>
+                </label>
+                <label class="mode-option">
+                  <input type="radio" name="kick-clip-mode" value="everyone" data-clip-mode />
+                  <span>Sohbetteki herkes</span>
+                </label>
+              </div>
+            </fieldset>
+            <form class="assignee-form" data-assignee-form action="#hesaplar" novalidate hidden>
+              <div data-assignee-editor>
+                <p class="assignee-title"><span class="cmd-inline">!clip</span> yazabilecekler</p>
+                <p class="assignee-help">Bu sohbette komutu yalnızca eklediğin kişiler çalıştırır.</p>
+                <ul class="assignee-list" data-list aria-label="Kick için !clip yazabilecekler"></ul>
+                <p class="assignee-empty" data-empty>Henüz kimse yok.</p>
+                <div class="assignee-add">
+                  <label class="sr-only" for="kick-assignee">Kick için kullanıcı adı</label>
+                  <input
+                    id="kick-assignee"
+                    data-assignee-input
+                    name="assignee"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    maxlength="32"
+                    placeholder="kullanıcı adı"
+                  />
+                  <button class="btn btn-ink" type="submit">Ekle</button>
+                </div>
+                <p class="form-error" data-error role="alert"></p>
+              </div>
+              <p class="everyone-note" data-everyone-note hidden>
+                Sohbetteki herkes !clip yazabilir. Atanan kişiler listesi durur; belirli kişilere dönünce yine kullanılır.
+              </p>
+            </form>
+          </article>
+
+          <div class="panel" data-panel hidden aria-labelledby="kisa-title">
+            <p class="kicker">Panel</p>
+            <h2 id="kisa-title">Kısa videolar</h2>
+            <p class="lede">Sohbetin en yoğun anı burada durur. Bir gün sonra silinir.</p>
+            <p class="panel-empty" data-panel-empty>Henüz kısa video yok.</p>
+            <ul class="panel-list" data-panel-list></ul>
+          </div>
+
+          <article class="account-card identity-card" data-google data-signed-in="false" aria-labelledby="google-title">
+            <div class="account-top">
+              <span class="num">hesap</span>
+              <p class="status-pill" data-google-pill>
+                <span class="sr-only">Hesap durumu: </span>
+                <span data-google-pill-text>kontrol</span>
+              </p>
+            </div>
+            <h3 id="google-title">Google</h3>
+            <p class="account-offline" data-google-offline>
+              Google isteğe bağlı. Kick girişi kanalı bağlar.
+            </p>
+            <p class="account-channel" data-google-line hidden>
+              <span>hesap</span>
+              <strong data-google-name></strong>
+            </p>
+            <p class="account-email" data-google-email hidden></p>
+            <div class="account-actions">
+              <button class="btn" type="button" data-google-connect disabled data-connect-state="loading">Kontrol ediliyor</button>
+              <button class="btn" type="button" data-google-logout hidden>Çıkış yap</button>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-row">
+        <strong>Clipper</strong>
+        <p>Kick yayınından bir YouTube Short.</p>
+      </div>
+    </footer>
+    <dialog
+      class="link-dialog"
+      id="link-dialog"
+      aria-modal="true"
+      aria-labelledby="link-dialog-title"
+      aria-describedby="link-dialog-body"
+    >
+      <form method="dialog">
+        <p class="kicker" data-dialog-kicker>Hesap</p>
+        <h3 id="link-dialog-title">Bağlantıyı kes</h3>
+        <p class="dialog-body" id="link-dialog-body"></p>
+        <p class="form-error" data-dialog-error role="alert"></p>
+        <div class="dialog-actions">
+          <button class="btn" type="button" data-cancel>Vazgeç</button>
+          <button class="btn btn-ink" type="submit" data-confirm>Bağlantıyı kes</button>
+        </div>
+      </form>
+    </dialog>
+    <p class="sr-only" id="account-live" aria-live="polite"></p>
+  </body>
+</html>

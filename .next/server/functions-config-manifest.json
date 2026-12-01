@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "functions": {
+    "/api/auth/google/callback": {},
+    "/api/auth/google/start": {},
+    "/api/auth/twitch/callback": {},
+    "/api/auth/twitch/start": {},
+    "/api/auth/account": {},
+    "/api/auth/logout": {},
+    "/api/auth/session": {},
+    "/api/auth/kick/start": {},
+    "/api/auth/kick/callback": {},
+    "/api/panel": {},
+    "/clips/[id]": {},
+    "/kick/webhook": {},
+    "/oauth/kick": {},
+    "/api/clips": {},
+    "/api/session/me": {},
+    "/": {}
+  }
+}

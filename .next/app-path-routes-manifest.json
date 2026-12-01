@@ -1,0 +1,20 @@
+{
+  "/_not-found/page": "/_not-found",
+  "/api/auth/account/route": "/api/auth/account",
+  "/api/auth/logout/route": "/api/auth/logout",
+  "/api/auth/session/route": "/api/auth/session",
+  "/api/auth/google/callback/route": "/api/auth/google/callback",
+  "/api/auth/google/start/route": "/api/auth/google/start",
+  "/api/auth/twitch/callback/route": "/api/auth/twitch/callback",
+  "/api/auth/twitch/start/route": "/api/auth/twitch/start",
+  "/api/auth/kick/callback/route": "/api/auth/kick/callback",
+  "/api/panel/route": "/api/panel",
+  "/clips/[id]/route": "/clips/[id]",
+  "/kick/webhook/route": "/kick/webhook",
+  "/oauth/kick/route": "/oauth/kick",
+  "/api/auth/kick/start/route": "/api/auth/kick/start",
+  "/dashboard/page": "/dashboard",
+  "/route": "/",
+  "/api/clips/route": "/api/clips",
+  "/api/session/me/route": "/api/session/me"
+}

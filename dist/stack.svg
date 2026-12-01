@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 640" role="img">
+  <rect width="360" height="640" rx="36" fill="#1a1712"/>
+  <rect x="16" y="16" width="328" height="296" rx="24" fill="#123e36"/>
+  <rect x="40" y="52" width="196" height="118" rx="10" fill="#3d2b16"/>
+  <rect x="40" y="186" width="132" height="12" rx="6" fill="#efe6d6"/>
+  <rect x="40" y="208" width="84" height="12" rx="6" fill="#d63a12"/>
+  <text x="180" y="268" text-anchor="middle" fill="#efe6d6" font-family="Trebuchet MS, sans-serif" font-size="22" font-weight="700">ekran</text>
+  <rect x="16" y="328" width="328" height="296" rx="24" fill="#3d2b16"/>
+  <circle cx="180" cy="456" r="74" fill="#e6c2a2"/>
+  <circle cx="154" cy="442" r="8" fill="#1a1712"/>
+  <circle cx="206" cy="442" r="8" fill="#1a1712"/>
+  <path d="M156 484c8 14 40 14 48 0" fill="none" stroke="#1a1712" stroke-width="4" stroke-linecap="round"/>
+  <text x="180" y="580" text-anchor="middle" fill="#efe6d6" font-family="Trebuchet MS, sans-serif" font-size="22" font-weight="700">kamera</text>
+</svg>
