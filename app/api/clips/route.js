@@ -121,8 +121,3 @@ export async function GET(request, { searchParams }) {
     }, { status: 503 });
   }
 }
-
-export async function GET(request) {
-  console.log("/api/clips: Kick API'den video listesi döndürülüyor");
-  return NextResponse.json({ clips: clipsCache, count: clipsCache.length });
-}
