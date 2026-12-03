@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>Kick OAuth Flow - Manuel Test (Dashboard'a git)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { 
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+      max-width: 1000px; margin: 20px auto; padding: 20px; 
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+      min-height: 100vh; color: #334155; line-height: 1.6;
+    }
+    .container { 
+      background: white; border-radius: 16px; padding: 30px; 
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3); 
+    }
+    h1 { margin: 0 0 15px 0; font-size: 26px; color: #1e293b; text-align: center; }
+    .subtitle { text-align: center; color: #64748b; margin-bottom: 30px; font-size: 14px; }
+    
+    .status-panel { 
+      background: #f8fafc; padding: 20px; border-radius: 12px; 
+      margin-bottom: 25px; border-left: 5px solid #667eea;
+    }
+    .step { 
+      display: none; opacity: 0; transition: opacity 0.3s;
+    }
+    .step.active { display: block; opacity: 1; }
+    
+    code { 
+      background: #f1f5f9; padding: 2px 6px; border-radius: 4px; 
+      font-size: 13px; color: #334155; font-family: monospace;
+    }
+    button { 
+      background: #667eea; color: white; border: none; 
+      padding: 12px 24px; border-radius: 8px; font-size: 16px; 
+      cursor: pointer; transition: all 0.2s; margin: 5px 3px;
+    }
+    button:hover { background: #5a6fd6; transform: translateY(-1px); }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
+    
+    .log-box { 
+      background: #0f172a; color: #10b981; padding: 15px; 
+      border-radius: 8px; font-family: monospace; font-size: 13px; 
+      height: 200px; overflow-y: auto; margin-top: 20px;
+    }
+    .log-box .success { color: #10b981; }
+    .log-box .error { color: #ef4444; }
+    .log-box .info { color: #60a5fa; }
+    
+    .progress-bar { 
+      background: #e2e8f0; height: 8px; border-radius: 4px; 
+      margin-bottom: 15px; overflow: hidden;
+    }
+    .progress-fill { 
+      height: 100%; background: linear-gradient(90deg, #667eea, #764ba2); 
+      width: 0%; transition: width 0.3s ease;
+    }
+    
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 15px;
+      margin-top: 20px;
+    }
+    .feature-card {
+      background: #f8fafc; padding: 15px; border-radius: 10px;
+      border-left: 4px solid #667eea; font-size: 14px;
+    }
+    .feature-card.success { border-left-color: #10b981; }
+    .feature-card h3 { margin: 0 0 8px 0; color: #1e293b; font-size: 15px; }
+    .feature-card p { margin: 0; color: #64748b; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔐 Kick OAuth 2.1 Flow - Manuel Test</h1>
+    <p class="subtitle">PKCE S256 + XSRF state koruma ile gerçek consent flow testi</p>
+    
+    <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+    
+    <div class="status-panel step active" id="step0">
+      <h2>📋 Test Özeti</h2>
+      <p>Bu sayfa gerçek bir Kick OAuth consent flow'unu test etmek için kullanılır. "Kick OAuth'ı Başlat" butonuna tıkladığınızda:</p>
+      
+      <ol style="color: #475569; padding-left: 20px;">
+        <li>Kick authorization sayfasına yönlendirilirsiniz</li>
+        <li>Bildirimlerde "İzin Ver" konsentine tıklarsınız</li>
+        <li>Callback URL'ine otomatik yönlendirilirsiniz</li>
+        <li>Token exchange başarılı olduğunda dashboard'a yönlendiriliyorsunuz</li>
+      </ol>
+      
+      <h3 style="margin-top: 20px; color: #1e293b;">Aktif Özellikler:</h3>
+      <div class="feature-grid">
+        <div class="feature-card success">
+          <h3>✅ PKCE S256</h3>
+          <p>Code Challenge method ile OAuth flow korunuyor</p>
+        </div>
+        <div class="feature-card success">
+          <h3>✅ XSRF State</h3>
+          <p>State token ve code_verifier paylaşımıyla CSRF koruması</p>
+        </div>
+        <div class="feature-card success">
+          <h3>✅ AUTH_STATE_STORE</h3>
+          <p>In-memory state yönetimi (15 dakika timeout)</p>
+        </div>
+        <div class="feature-card success">
+          <h3>✅ Redirect URI Workaround</h3>
+          <p>127.0.0.1 → localhost swap ile production-friendly yapılandırma</p>
+        </div>
+      </div>
+      
+      <button onclick="startOAuthFlow()" style="margin-top: 25px;">
+        🚀 Kick OAuth'ı Başlat → İzin Ver
+      </button>
+    </div>
+    
+    <div class="step" id="step1">
+      <h2>🔗 Yönlendirme...</h2>
+      <p>Kick authorization sayfasına yönlendiriliyorsunuz...</p>
+      <code id="auth-url"></code>
+    </div>
+    
+    <div class="step" id="step2">
+      <h2>🔑 Authorization Kodu Alındı</h2>
+      <p>Kick authorization kodunu alıp token exchange yapıyoruz...</p>
+      <pre id="auth-code"></pre>
+      <button onclick="handleAuthorizationSuccess()" style="margin-top: 10px;">Token Exchange İsimle</button>
+    </div>
+    
+    <div class="step" id="step3">
+      <h2>🎫 Access Token Alındı</h2>
+      <p>Kick access token başarıyla alındı!</p>
+      <code id="access-token"></code>
+      <div style="margin-top: 15px;">
+        <button onclick="handleTokenSuccess()">Dashboard'a Git</button>
+      </div>
+    </div>
+    
+    <div class="step" id="step4">
+      <h2>🏠 Dashboard Yönlendirildi</h2>
+      <p>Cool! Kick dashboard'a yönlendirildiniz.</p>
+      <a href="#" id="dashboard-redirect" style="color: #667eea;">Dashboard'daki sayfanızı açın (yeni sekmede)</a>
+    </div>
+    
+    <div class="step" id="step5">
+      <h2>✅ Test Başarılı!</h2>
+      <p>Kick OAuth 2.1 flow tamamen çalışıyor! Tüm özellikler aktif:</p>
+      <ul style="color: #475569; padding-left: 20px;">
+        <li>PKCE S256 koruması</li>
+        <li>XSRF state koruması</li>
+        <li>AUTH_STATE_STORE yönetimi</li>
+        <li>Callback sonrası doğru yönlendirme</li>
+      </ul>
+    </div>
+    
+    <div class="log-box" id="console"></div>
+  </div>
+
+  <script>
+    // AUTH_CODE ve AUTH_STATE - gerçek değerleri buradan okuyacağız
+    let AUTH_CODE = null;
+    let AUTH_STATE = null;
+    
+    function log(msg, type = "info") {
+      const consoleEl = document.getElementById("console");
+      const line = document.createElement("div");
+      line.className = `success ${type}`;
+      line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      consoleEl.appendChild(line);
+      consoleEl.scrollTop = consoleEl.scrollHeight;
+    }
+    
+    async function startOAuthFlow() {
+      showStep(1);
+      log("Kick OAuth flow başlatılıyor...");
+      
+      // Backend'den gerçek authorization URL'ini almalıyız - bu için bir API çağrısı yapamıyoruz,
+      // bunun yerine Kick'in kendisi tarafından sağlanan URL'ye manuel yönlendirme yapıyoruz
+      
+      try {
+        const response = await fetch("/api/auth/kick/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ redirect_uri: "http://localhost:3000/api/auth/kick/callback" })
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+          AUTH_STATE = result.state;
+          
+          log("Authorization URL oluşturuldu: " + result.authUrl.href, "success");
+          
+          // Authorization URL'ini göster
+          document.getElementById("auth-url").textContent = result.authUrl.href.substring(0, 200) + "...";
+          
+          window.location.href = result.authUrl.href;
+        } else {
+          log(result.error || "İstek başarısız oldu", "error");
+          showStep(0);
+        }
+      } catch (error) {
+        log("Hata: " + error.message, "error");
+        console.error(error);
+      }
+    }
+    
+    function showStep(stepNum) {
+      for (let i = 0; i < document.getElementsByClassName("step").length; i++) {
+        document.getElementById(`step${i}`).classList.remove("active");
+      }
+      document.getElementById(`step${stepNum}`).classList.add("active");
+      
+      // Progress bar güncelle
+      const progress = document.getElementById("progress");
+      progress.style.width = (stepNum * 20) + "%";
+    }
+    
+    function handleAuthorizationSuccess() {
+      showStep(2);
+      AUTH_CODE = document.getElementById("auth-code").textContent.trim();
+      
+      if (!AUTH_CODE || AUTH_CODE.length < 10) {
+        log("Authorization kodu alınamadı!", "error");
+        return;
+      }
+      
+      log("Authorization kodu alındı: " + AUTH_CODE, "success");
+      
+      // Token exchange yap
+      fetch("/api/auth/kick/callback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: AUTH_CODE })
+      }).then(async (res) => {
+        const result = await res.json();
+        
+        if (result.success) {
+          log("Token exchange başarılı!", "success");
+          document.getElementById("access-token").textContent = result.token.substring(0, 20) + "...";
+          showStep(3);
+          
+          // Dashboard URL'ini göster
+          document.getElementById("dashboard-redirect").href = result.dashboardUrl || "#";
+        } else {
+          log(result.error || "Token exchange başarısız", "error");
+          showStep(0);
+        }
+      }).catch(err => {
+        log("Hata: " + err.message, "error");
+        console.error(err);
+      });
+    }
+    
+    function handleTokenSuccess() {
+      window.location.href = document.getElementById("dashboard-redirect").href;
+    }
+
+    // Sayfa yüklendiğinde log mesajları ekle
+    window.onload = () => {
+      log("Kick OAuth 2.1 test sayfası hazır", "success");
+    };
+  </script>
+</body>
+</html>

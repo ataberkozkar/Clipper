@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>Kick OAuth Test - Debug Sayfası</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 800px; margin: 2rem auto; padding: 1rem; }
+    h1 { color: #333; }
+    .status { background: #f0f0f0; padding: 1rem; border-radius: 4px; margin: 1rem 0; }
+    .success { border-left: 4px solid #22c55e; }
+    .error { border-left: 4px solid #ef4444; }
+    button { background: #22c55e; color: white; border: none; padding: 1rem 2rem; font-size: 1.1rem; border-radius: 8px; cursor: pointer; margin-right: 1rem; }
+    button:hover { background: #16a34a; }
+    pre { background: #222; color: #0f0; padding: 1rem; border-radius: 4px; overflow-x: auto; font-size: 0.9rem; }
+    .log-entry { margin: 0.5rem 0; padding: 0.5rem; border-left: 2px solid #666; }
+    .info { background: #e7f3ff; padding: 0.5rem; border-radius: 4px; margin: 1rem 0; }
+  </style>
+</head>
+<body>
+  <h1>Kick OAuth Manuel Test</h1>
+  
+  <div class="info">
+    <strong>Bilgi:</strong> Bu sayfa Kick'in resmi OAuth endpoint'ini kullanarak doğrudan yetkilendirme sayfasına yönlendirecektir. 
+    Next.js backend'i kullanmadan, sadece Kick'in kendi OAuth flow'unu test etmek için idealdir.
+  </div>
+
+  <button onclick="startOAuthFlow()" style="background:#22c55e; padding:1rem 2rem;">🚀 Kick OAuth Akışını Başlat</button>
+  
+  <div id="statusArea" style="margin-top: 1rem;"></div>
+  <pre id="oauthUrlOutput"></pre>
+  
+  <h3 style="margin-top: 2rem;">Debug Logs:</h3>
+  <div id="logs"></div>
+
+  <script>
+    const CONFIG = {
+      CLIENT_ID: "01M7P36ZV46WE1A4RTBFPA88H6",
+      REDIRECT_URI: window.location.origin + "/callback",
+      STATE: crypto.randomUUID(),
+      AUTH_ENDPOINT: "https://id.kick.com/oauth/authorize"
+    };
+
+    // Code verifier oluştur (PKCE için)
+    function generateCodeVerifier() {
+      const array = new Uint8Array(32);
+      window.crypto.getRandomValues(array);
+      return btoa(String.fromCharCode(...array))
+        .replace(/=/g, '')
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_');
+    }
+
+    // SHA-256 hash ile code challenge oluştur (PKCE için)
+    function generateCodeChallenge(verifier) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(verifier);
+      window.crypto.subtle.digest("SHA-256", data).then(digest => {
+        const bytes = new Uint8Array(digest);
+        return btoa(String.fromCharCode(...bytes))
+          .replace(/=/g, '')
+          .replace(/\+/g, '-')
+          .replace(/\//g, '_');
+      });
+    }
+
+    async function startOAuthFlow() {
+      showStatus("loading", "Bağlantı kuruluyor...");
+      addLog("Auth endpoint: " + CONFIG.AUTH_ENDPOINT);
+      
+      const codeVerifier = generateCodeVerifier();
+      const state = crypto.randomUUID(); // Basit UUID state
+      const codeChallenge = await generateCodeChallenge(codeVerifier);
+      
+      const params = new URLSearchParams({
+        response_type: "code",
+        client_id: CONFIG.CLIENT_ID,
+        redirect_uri: window.location.origin + "/callback",
+        code_challenge_method: "S256",
+        code_challenge: codeChallenge,
+        state: state,
+        scope: "stream:read stream:write user:read"
+      });
+
+      const oauthUrl = `${CONFIG.AUTH_ENDPOINT}?${params.toString()}`;
+      
+      console.log("=== Kick OAuth URL ===");
+      console.log(oauthUrl);
+      console.log("");
+      console.log("State:", state);
+      console.log("Code Verifier:", codeVerifier);
+      console.log("Code Challenge:", codeChallenge);
+
+      // UI güncelle
+      document.getElementById('oauthUrlOutput').textContent = oauthUrl;
+      showStatus("success", "OAuth ayarları:\nClient ID: " + CONFIG.CLIENT_ID + "\nRedirect URI: " + (window.location.origin + "/callback") + "\nState: " + state);
+
+      // Kullanıcıya yönlendir
+      if (confirm("Bu sayfayı terk etmek ve Kick'in yetkilendirme sayfasına yönlendirmek ister misiniz?\n\n" + oauthUrl)) {
+        window.location.href = oauthUrl;
+      } else {
+        addLog("\n%c⚠️ Kullanıcı onay vermedi.", "color: orange");
+      }
+
+      return { codeVerifier, state, codeChallenge };
+    }
+
+    function showStatus(type, message) {
+      const el = document.getElementById('statusArea');
+      el.className = 'status ' + type;
+      el.innerHTML = '<strong>' + type + ':</strong><br>' + escapeHtml(message);
+    }
+
+    function addLog(message) {
+      const container = document.getElementById('logs');
+      const entry = document.createElement('div');
+      entry.className = 'log-entry';
+      const time = new Date().toLocaleTimeString();
+      entry.textContent = `[${time}] ${message}`;
+      container.insertBefore(entry, container.firstChild);
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // Sayfa yüklendiğinde debug bilgileri logla
+    window.addEventListener('load', () => {
+      console.log("=== Kick OAuth Debug Init ===");
+      console.log("Client ID:", CONFIG.CLIENT_ID);
+      console.log("Redirect URI template:", window.location.origin + "/callback");
+      console.log("Auth Endpoint:", CONFIG.AUTH_ENDPOINT);
+      addLog("Debug mode aktif - Console'a bakın!");
+    });
+  </script>
+</body>
+</html>

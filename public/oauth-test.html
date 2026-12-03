@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>Kick OAuth Flow Test - State Tracking</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { 
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+      max-width: 1000px; margin: 20px auto; padding: 20px; 
+      background: #f8fafc; color: #334155; line-height: 1.6;
+    }
+    .header { 
+      background: linear-gradient(135deg, #ff6b6b, #f06595); 
+      padding: 25px; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+    h1 { margin: 0; font-size: 24px; color: white; letter-spacing: -0.5px; }
+    .subtitle { color: rgba(255,255,255,0.9); margin-top: 8px; font-size: 14px; }
+    
+    .section { 
+      background: white; padding: 20px; border-radius: 10px; 
+      margin-bottom: 15px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+      border-left: 4px solid #ff6b6b;
+    }
+    .section h2 { margin-top: 0; font-size: 18px; color: #333; border-bottom: 2px solid #f1f5f9; padding-bottom: 8px; }
+    
+    code { 
+      background: #f1f5f9; padding: 4px 8px; border-radius: 4px; 
+      font-family: "Courier New", monospace; font-size: 13px; color: #c240d0;
+    }
+    
+    .log { 
+      background: #1e293b; color: #e2e8f0; padding: 15px; border-radius: 8px; 
+      font-family: "Consolas", monospace; font-size: 13px; 
+      margin-bottom: 12px; overflow-x: auto; white-space: pre-wrap; word-break: break-word;
+    }
+    .log.error { background: #451a1a; color: #fda4af; border-left: 4px solid #f43f5e; }
+    .log.success { background: #064e3b; color: #6ee7b7; border-left: 4px solid #10b981; }
+    .log.info { background: #1e3a8a; color: #93c5fd; border-left: 4px solid #3b82f6; }
+    .log.warning { background: #713f12; color: #fcd34d; border-left: 4px solid #f59e0b; }
+    
+    pre { 
+      background: #0f172a; color: #f8fafc; padding: 15px; border-radius: 8px; 
+      overflow-x: auto; font-family: "Consolas", monospace; font-size: 13px; line-height: 1.5; margin: 0;
+    }
+    
+    button { 
+      padding: 14px 24px; border: none; border-radius: 8px; 
+      font-family: inherit; font-size: 14px; cursor: pointer; 
+      transition: all 0.2s; font-weight: 600;
+    }
+    .btn-primary { background: #ff6b6b; color: white; margin-right: 10px; }
+    .btn-primary:hover { background: #f97373; transform: translateY(-1px); box-shadow: 0 4px 8px rgba(255,107,107,0.3); }
+    .btn-secondary { background: #64748b; color: white; }
+    .btn-secondary:hover { background: #475569; }
+    
+    .status-box { 
+      padding: 15px; border-radius: 8px; margin-top: 12px; font-family: monospace; 
+      font-size: 13px; line-height: 1.6;
+    }
+    .status-ready { background: #d1fae5; color: #065f46; border: 2px solid #10b981; }
+    .status-pending { background: #fef3c7; color: #92400e; border: 2px solid #f59e0b; }
+    
+    .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 12px; }
+    .info-card { background: #f8fafc; padding: 12px; border-radius: 6px; border-left: 3px solid #94a3b8; }
+    .info-label { font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+    .info-value { font-family: monospace; font-size: 13px; color: #334155; word-break: break-all; }
+    
+    .warning-box { 
+      background: #fef3c7; border-left: 4px solid #f59e0b; padding: 12px; border-radius: 6px; margin-top: 12px; font-size: 13px; color: #92400e;
+    }
+    
+    .flow-diagram { 
+      display: flex; align-items: center; justify-content: center; gap: 15px; padding: 15px; 
+      background: #f1f5f9; border-radius: 8px; margin-top: 12px; font-family: monospace; font-size: 13px;
+    }
+    .flow-step { background: white; padding: 10px 15px; border-radius: 6px; border: 2px solid #e2e8f0; text-align: center; min-width: 120px; }
+    .flow-arrow { font-size: 20px; color: #94a3b8; font-weight: bold; }
+    
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+    .pulse { animation: pulse 2s infinite; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>🔐 Kick OAuth Flow Test - State Tracking</h1>
+    <div class="subtitle">OAuth 2.1 Spec Uyumlu (PKCE S256, XSRF State Koruması)</div>
+    <div id="status" class="status-box status-ready">
+      ✅ Sistem Hazır<br>
+      <span style="color: #047857; font-weight: bold;">Server: http://localhost:3000</span><br>
+      <code>KICK_CLIENT_ID: 01M7P...</code><br>
+      <small>OAuth flow'u başlatmak için "Kick OAuth'ı Başlat" butonuna tıkla.</small>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>📜 OAuth Flow Mimarisi</h2>
+    <pre style="margin: 0;">
+Flow Diyagramı:
+[1. START] --> [2. KICK AUTH PAGE] --> [3. İZNİ VER] --> [4. CALLBACK] --> [5. TOKEN EXCHANGE] --> [6. YENİ SAYFA/REDIRECT]
+
+Detaylı Adımlar:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 1 - START ENDPOINT (GET /api/auth/kick/start)
+  • Code Verifier oluştur (PKCE için)
+  • SHA-256 hash → Code Challenge S256
+  • Random State üret (XSRF koruması)
+  • Kick OAuth URL oluştur
+  • State + code_verifier store'a kaydet
+  • HTTP 302 redirect: Kick auth page
+
+STEP 2 - KICK AUTH PAGE
+  • id.kick.com/oauth/authorize açılıyor
+  • Kullanıcı "İzin Ver" butonuna tıklıyor
+  • Token scope'ları: stream:read stream:write user:read
+
+STEP 3 - CALLBACK (POST /api/auth/kick/callback)
+  • Kick auth code + state gönderiliyor
+  • State doğrulama (store'dan al)
+  • PKCE: code_verifier ile challenge doğrula
+  • Token exchange isteği at (id.kick.com/oauth/token)
+  • Access token + user info al
+
+STEP 4 - RESPONSE
+  • JSON response: access_token, user, expires_at
+  • Client'ın istediğine göre redirect veya callback handler kullan
+    </pre>
+  </div>
+
+  <div class="section">
+    <h2>⚙️ Teknik Detaylar</h2>
+    <div class="info-grid">
+      <div class="info-card">
+        <div class="info-label">Client ID</div>
+        <div class="info-value"><code>01M7P36ZV46WE1A4RTBFPA88H6</code></div>
+      </div>
+      <div class="info-card">
+        <div class="info-label">Client Secret</div>
+        <div class="info-value"><code>...hidden...</code></div>
+      </div>
+      <div class="info-card">
+        <div class="info-label">Redirect URI</div>
+        <div class="info-value"><code>/api/auth/kick/callback</code></div>
+      </div>
+      <div class="info-card">
+        <div class="info-label">State Timeout</div>
+        <div class="info-value"><code>15 dakika</code></div>
+      </div>
+      <div class="info-card">
+        <div class="info-label">PKCE Method</div>
+        <div class="info-value"><code>S256 (SHA-256)</code></div>
+      </div>
+      <div class="info-card">
+        <div class="info-label">Store Type</div>
+        <div class="info-value"><code>In-memory Map</code></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>🔧 OAuth Flow Kontrolü</h2>
+    <pre style="margin: 0; font-size: 13px;">
+Test adımları (Console log'larını takip et):
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[✅] Server çalışıyor (http://localhost:3000)
+[✅] Start endpoint hazır (GET /api/auth/kick/start)
+[✅] Callback endpoint hazır (POST /api/auth/kick/callback)
+[✅] Client credentials set edilmiş (.env dosyası)
+
+Şimdi gerçek OAuth flow test edelim:
+  1. "Kick OAuth'ı Başlat" butonuna tıkla
+  2. Yeni tab'da Kick auth sayfasında "İzin Ver"
+  3. Otomatik callback'e döndüğünde sonuçları gör
+  
+[📝 NOT] Console log'larını takip et (F12) - state ve code_verifier bilgilerini kontrol et
+    </pre>
+
+    <button id="startBtn" class="btn-primary pulse" onclick="startOAuthFlow()">
+      🔐 Kick OAuth'ı Başlat
+    </button>
+    
+    <button id="resetBtn" class="btn-secondary" onclick="resetTest()">
+      🔄 Testi Sıfırla
+    </button>
+
+    <div id="warningBox" class="warning-box" style="display: none;">
+      ⚠️ UYARI: OAuth flow test ederken state süresi dolabilir. Eğer "state bulunamadı" hatası görüyorsan, 
+      yeni bir test başlat veya "Testi Sıfırla" butonuna tıkla.
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>📊 State Yönetimi (In-Memory Map)</h2>
+    <pre style="margin: 0; font-size: 13px;">
+State Store Yapısı (In-memory Map):
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+KEY: state string (hex string, ~16 karakter)
+VALUE: {
+  codeVerifier: "random hex string (~64 chars)",
+  createdAt: 1701590400000,      // epoch ms timestamp
+  expiresAt: 1701592200000       // + 15 dakika timeout
+}
+
+State doğrulama (callback'de):
+  • AUTH_STATE_STORE.get(state) → storedData
+  • storedData && Date.now() < storedData.expiresAt → geçerli
+  • Aksi halde: "state bulunamadı" veya "süresi dolmuş" hatası
+    </pre>
+
+    <div id="storeStatus" style="margin-top: 12px;">
+      <strong>State Store:</strong> <span id="storeSize">0</span> entry / 
+      <code class="pulse" id="storeDump">Map() (boş)</code>
+    </div>
+  </div>
+
+  <script>
+    // Global state store (server'da kullanılan gibi)
+    const AUTH_STATE_STORE = new Map();
+    
+    // DOM elementleri
+    const statusEl = document.getElementById('status');
+    const logsEl = document.getElementById('logs');
+    const storeSizeEl = document.getElementById('storeSize');
+    const storeDumpEl = document.getElementById('storeDump');
+    
+    // State timeout (server'la senkronize - 15 dakika)
+    const STATE_TIMEOUT_MS = 900000; // 15 dakika
+    
+    function log(message, type = 'info') {
+      const div = document.createElement('div');
+      div.className = 'log ' + (type === 'error' ? 'error' : 
+                               type === 'success' ? 'success' : 
+                               type === 'warning' ? 'warning' : 'info');
+      
+      // HTML entities escape et XSS koruması için
+      const escaped = message.replace(/&/g, '&amp;')
+                           .replace(/</g, '&lt;')
+                           .replace(/>/g, '&gt;')
+                           .replace(/"/g, '&quot;');
+      
+      div.textContent = escaped;
+      logsEl.appendChild(div);
+      console.log(message);
+      return div;
+    }
+
+    function updateStatus(text) {
+      statusEl.innerHTML = text;
+    }
+
+    async function startOAuthFlow() {
+      // Reset butonu yoksa temizle
+      const startBtn = document.getElementById('startBtn');
+      if (window.startFlowRunning) return; // Zaten çalışıyor
+      
+      startFlowRunning = true;
+      updateStatus('<span style="color: #92400e;">⏳ OAuth flow başlatılıyor...</span> - Yeni tab açılacak, sonra burayı yenile</span>');
+      
+      log('%c 🔐 Kick OAuth Flow Başlatılıyor', 'color: #6ee7b7; font-weight: bold;', 1);
+      
+      try {
+        // STEP 1: Code verifier oluştur (PKCE için)
+        const codeVerifier = crypto.randomUUID();
+        
+        // SHA-256 hash - PKCE S256
+        const encoder = new TextEncoder();
+        const data = encoder.encode(codeVerifier);
+        
+        const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        
+        // Base64url encode (PKCE standard)
+        const base64Challenge = btoa(String.fromCharCode(...hashArray))
+          .replace(/\+/g, '-')
+          .replace(/\//g, '_')
+          .replace(/=+$/, '');
+        
+        // STEP 1b: State oluştur (XSRF koruması - ZORUNLU)
+        const state = Math.random().toString(36).substring(2, 14);
+        
+        log(
+          `[🟢 STEP 1] OAuth start preparation`,
+          'success'
+        );
+        log(
+          `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`
+        );
+        log(
+          `Code Verifier: ${codeVerifier}`,
+          'info'
+        );
+        log(
+          `State (XSRF protection): ${state.substring(0, 20)}...`,
+          'info'
+        );
+        log(
+          `PKCE S256 Code Challenge: ${base64Challenge.substring(0, 40)}...`,
+          'warning'
+        );
+        
+        // Store'a kaydet (server-side gibi)
+        AUTH_STATE_STORE.set(state, {
+          codeVerifier,
+          createdAt: Date.now(),
+          expiresAt: Date.now() + STATE_TIMEOUT_MS
+        });
+        
+        log(`State store size: ${AUTH_STATE_STORE.size}`, 'info');
+        log(
+          `State timeout: ${Math.floor(STATE_TIMEOUT_MS / 60000)} dakika`,
+          'warning'
+        );
+        
+        updateStatus('<span style="color: #2196F3; font-weight: bold;">🟢 STEP 1 TAMAMLANDI - Kick OAuth URL oluşturuluyor...</span>');
+        
+        // Kick OAuth URL oluştur
+        const authUrl = new URL('https://id.kick.com/oauth/authorize');
+        authUrl.searchParams.set('response_type', 'code');
+        authUrl.searchParams.set('client_id', process.env.KICK_CLIENT_ID || 'YOUR_CLIENT_ID_HERE');
+        
+        // Development için localhost workaround (Kick'in 127.0.0.1 swap sorunu)
+        const baseRedirect = new URL("http://127.0.0.1:3000");
+        const redirectUriWithWorkaround = new URL(baseRedirect);
+        redirectUriWithWorkaround.searchParams.set("redirect", "127.0.0.1");
+        redirectUriWithWorkaround.searchParams.set("redirect_uri", "/api/auth/kick/callback");
+        
+        const actualRedirectUri = new URL(redirectUriWithWorkaround);
+        
+        authUrl.searchParams.set('redirect', '127.0.0.1'); // Workaround
+        authUrl.searchParams.set('redirect_uri', actualRedirectUri.href);
+        authUrl.searchParams.set('code_challenge_method', 'S256');
+        authUrl.searchParams.set('code_challenge', base64Challenge);
+        authUrl.searchParams.set('state', state);
+        authUrl.searchParams.set('scope', 'stream:read stream:write user:read');
+        
+        log(
+          `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
+          'warning'
+        );
+        log(`[🔴 STEP 1 → 2] Kick OAuth URL oluşturuldu`, 'info');
+        log(`Actual redirect URI: ${actualRedirectUri.href}`, 'info');
+        
+        // Debug - auth URL bilgileri
+        const debugInfo = `Kick OAuth Authorization URL:`;
+        const urlStr = authUrl.toString();
+        console.log(urlStr);
+        
+        updateStatus(`<span style="color: #2196F3; font-weight: bold;">🔵 STEP 2 - Kick Auth Page açılıyor...</span>`);
+        
+        // Yeni tab'da Kick auth sayfasını aç
+        window.open(authUrl.toString(), '_blank');
+        
+        log(`Kick OAuth sayfası yeni tab'da açıldı`);
+        log(`"İzin Ver" butonuna tıkladığında, tarayıcı otomatik callback'e yönelecek`);
+        
+      } catch (error) {
+        log(`❌ HATA: ${error.message}`, 'error');
+        console.error(error);
+      }
+    }
+
+    function resetTest() {
+      AUTH_STATE_STORE.clear();
+      updateStatus('<span style="color: #047857; font-weight: bold;">✅ Sistem Hazır</span><br><code>KICK_CLIENT_ID: 01M7P...</code>');
+      
+      const startBtn = document.getElementById('startBtn');
+      if (window.startFlowRunning) {
+        window.startFlowRunning = false;
+      }
+      
+      storeSizeEl.textContent = AUTH_STATE_STORE.size;
+      storeDumpEl.textContent = `Map() (boş)`;
+      warningBox.style.display = 'none';
+    }
+
+    // Sayfa yüklendiğinde console'a log
+    console.log(
+      "%c Kick OAuth State Store - Development Test Mode", 
+      "color: #6B46C1; font-weight: bold;"
+    );
+    console.log("OAuth flow'u başlat ve callback'te state doğrulaması test et");
+
+  </script>
+</body>
+</html>

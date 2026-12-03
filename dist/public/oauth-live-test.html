@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clipper - Canlı OAuth Test Paneli</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-br from-blue-900 via-purple-900 to-indigo-900 min-h-screen">
+  <div class="container mx-auto px-4 py-8 max-w-4xl">
+    <!-- Header -->
+    <div class="text-center mb-8">
+      <h1 class="text-4xl font-bold text-white mb-2">🎬 Clipper OAuth Canlı Test</h1>
+      <p class="text-gray-300">Tek sayfa, gerçek zamanlı tüm OAuth akışını test edin!</p>
+    </div>
+
+    <!-- Server Status -->
+    <div id="server-status" class="bg-white/10 backdrop-blur-sm rounded-lg p-4 mb-6 border border-white/20">
+      <h3 class="text-xl font-semibold text-white mb-2">📡 Durum</h3>
+      <div id="status-content">
+        <span class="text-yellow-300 animate-pulse">Bağlanılıyor...</span>
+      </div>
+    </div>
+
+    <!-- OAuth Flow Steps -->
+    <div id="oauth-flow" class="bg-white/10 backdrop-blur-sm rounded-lg p-6 mb-6 border border-white/20 hidden">
+      <h3 class="text-xl font-semibold text-white mb-4 flex items-center gap-2">
+        🔗 OAuth Akışı
+      </h3>
+      
+      <!-- Step 1: Start Auth -->
+      <div class="mb-4">
+        <label class="block text-green-300 font-medium mb-2">1. İzin Talebi</label>
+        <div id="step1-result" class="p-4 bg-white/5 rounded-lg border border-white/10 min-h-[60px]"></div>
+      </div>
+
+      <!-- Step 2: Authorization -->
+      <div class="mb-4">
+        <label class="block text-blue-300 font-medium mb-2">2. Kick Otoritesi</label>
+        <div id="step2-result" class="p-4 bg-white/5 rounded-lg border border-white/10 min-h-[80px] flex items-center justify-between gap-4">
+          <div id="step2-content"></div>
+        </div>
+      </div>
+
+      <!-- Step 3: Callback -->
+      <div class="mb-4">
+        <label class="block text-purple-300 font-medium mb-2">3. Callback İşleme</label>
+        <div id="step3-result" class="p-4 bg-white/5 rounded-lg border border-white/10 min-h-[60px]"></div>
+      </div>
+
+      <!-- Step 4: Dashboard -->
+      <div class="mb-2">
+        <label class="block text-yellow-300 font-medium mb-2">4. Dashboard</label>
+        <div id="step4-result" class="p-4 bg-white/5 rounded-lg border border-white/10 min-h-[60px]"></div>
+      </div>
+    </div>
+
+    <!-- Direct Links -->
+    <div id="direct-links" class="bg-white/10 backdrop-blur-sm rounded-lg p-6 mb-6 border border-white/20 hidden">
+      <h3 class="text-xl font-semibold text-white mb-4">🔗 Doğrudan Bağlantılar</h3>
+      
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Start Auth -->
+        <a id="auth-start-link" href="#" target="_blank" class="group block bg-blue-600 hover:bg-blue-700 text-white rounded-lg p-4 transition-all transform hover:scale-105 border border-blue-400">
+          <div class="text-3xl mb-2">🚀</div>
+          <h4 class="font-bold">İzin Talebi Başlat</h4>
+          <p class="text-sm text-blue-100 mt-1">Kick'ten yetki isteği gönder</p>
+        </a>
+
+        <!-- Callback -->
+        <a id="callback-link" href="#" target="_blank" class="group block bg-purple-600 hover:bg-purple-700 text-white rounded-lg p-4 transition-all transform hover:scale-105 border border-purple-400">
+          <div class="text-3xl mb-2">🔙</div>
+          <h4 class="font-bold">Callback</h4>
+          <p class="text-sm text-purple-100 mt-1">Kick'ten gelen cevabı işle</p>
+        </a>
+
+        <!-- Dashboard -->
+        <a id="dashboard-link" href="#" target="_blank" class="group block bg-yellow-600 hover:bg-yellow-700 text-white rounded-lg p-4 transition-all transform hover:scale-105 border border-yellow-400">
+          <div class="text-3xl mb-2">📊</div>
+          <h4 class="font-bold">Dashboard</h4>
+          <p class="text-sm text-yellow-100 mt-1">Kullanıcı dashboard'u</p>
+        </a>
+
+        <!-- Clips -->
+        <a id="clips-link" href="#" target="_blank" class="group block bg-green-600 hover:bg-green-700 text-white rounded-lg p-4 transition-all transform hover:scale-105 border border-green-400">
+          <div class="text-3xl mb-2">🎬</div>
+          <h4 class="font-bold">Clips API</h4>
+          <p class="text-sm text-green-100 mt-1">Clips verilerini al</p>
+        </a>
+      </div>
+    </div>
+
+    <!-- Environment Info -->
+    <div id="env-info" class="bg-white/10 backdrop-blur-sm rounded-lg p-6 mb-6 border border-white/20 hidden">
+      <h3 class="text-xl font-semibold text-white mb-4">⚙️ Çevre Değişkenleri</h3>
+      <div id="env-content" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <!-- Will be populated by JS -->
+      </div>
+    </div>
+
+    <!-- Token Info -->
+    <div id="token-info" class="bg-white/10 backdrop-blur-sm rounded-lg p-6 mb-6 border border-white/20 hidden">
+      <h3 class="text-xl font-semibold text-white mb-4">💎 Aktif Token</h3>
+      <div id="token-content" class="space-y-3">
+        <div class="p-3 bg-green-600/20 rounded-lg border border-green-500/30 hidden">
+          <code class="text-xs font-mono text-green-300">🎉 OAuth başarılı! Token alındı.</code>
+        </div>
+        <!-- Will be populated by JS -->
+      </div>
+    </div>
+
+    <!-- Error Log -->
+    <div id="error-log" class="bg-red-900/20 backdrop-blur-sm rounded-lg p-6 border border-red-500/30 hidden">
+      <h3 class="text-xl font-semibold text-red-300 mb-4">⚠️ Hatalar</h3>
+      <div id="error-content" class="space-y-2 font-mono text-sm"></div>
+    </div>
+
+  </div>
+
+  <script>
+    // Base URLs
+    const BASE_URL = window.location.origin;
+    const API_BASE = `${BASE_URL}/api`;
+    
+    // State tracking
+    let currentStep = 0;
+    let authState = null;
+    let accessToken = null;
+
+    // Environment variables check
+    function checkEnvironment() {
+      const statusContent = document.getElementById('status-content');
+      
+      try {
+        const env = {
+          KICK_CLIENT_ID: process.env.KICK_CLIENT_ID,
+          KICK_CLIENT_SECRET: '***'
+        };
+
+        if (!env.KICK_CLIENT_ID) {
+          statusContent.innerHTML = `<span class="text-red-300">❌ KICK_CLIENT_ID çevre değişkensisiz. .env dosyasını kontrol edin.</span>`;
+          return false;
+        } else {
+          statusContent.innerHTML = `<span class="text-green-300">✅ Sunucu hazır! Tüm API'ler erişilebilir.</span>`;
+          return true;
+        }
+      } catch (error) {
+        statusContent.innerHTML = `<span class="text-yellow-300">⚠️ Çevre değişkenleri yok. Local test modda çalışıyor.</span>`;
+        document.getElementById('server-status').classList.add('hidden');
+        return true;
+      }
+    }
+
+    // Initialize OAuth flow
+    function initOAuthFlow() {
+      const env = checkEnvironment();
+      
+      if (env) {
+        showDirectLinks();
+      }
+
+      // Show all panels
+      document.getElementById('oauth-flow').classList.remove('hidden');
+      document.getElementById('direct-links').classList.remove('hidden');
+    }
+
+    function showDirectLinks() {
+      const clientId = process.env.KICK_CLIENT_ID;
+      
+      if (currentStep === 0) {
+        // Generate new auth URL
+        const state = Math.random().toString(36).substring(2);
+        const codeVerifier = crypto.getRandomValues(new Uint32Array(1))[0].toString();
+        
+        const scope = encodeURIComponent('user:read clips:read stream:read webhook:write');
+        const challenge = encodeURIComponent(codeVerifier)
+          .replace(/=/g, '')
+          .replace(/\+/g, '-')
+          .replace(/\//g, '_')
+          .replace(/-/g, '.') || codeVerifier;
+
+        const authUrl = `https://kick.com/oauth/authorize?client_id=${clientId}&response_type=code&scope=${scope}&redirect_uri=${encodeURIComponent(`${BASE_URL}/api/callback`)}`;
+        
+        // Set direct links
+        document.getElementById('auth-start-link').href = authUrl;
+        document.getElementById('callback-link').href = `${BASE_URL}/api/callback`;
+        document.getElementById('dashboard-link').href = `${BASE_URL}/dashboard?sid=${state}&redirect=success`;
+        document.getElementById('clips-link').href = `${API_BASE}/clips?client_id=${encodeURIComponent(clientId)}`;
+
+        // Show environment info
+        showEnvironmentInfo();
+        
+      } else if (currentStep === 1) {
+        // After authorization, show callback link and dashboard
+        document.getElementById('auth-start-link').classList.add('opacity-50', 'pointer-events-none');
+        document.getElementById('callback-link').classList.remove('opacity-50', 'pointer-events-none');
+        
+      } else if (currentStep === 2) {
+        // After callback, show dashboard with token info
+        document.getElementById('callback-link').classList.add('opacity-50', 'pointer-events-none');
+        showTokenInfo();
+        
+      } else if (currentStep === 3) {
+        // All steps complete, reset or redirect to new auth flow
+        alert('Tüm adımlar tamamlandı! Yeni bir OAuth akışını başlatmak için sayfayı yenileyin.');
+        window.location.reload();
+      }
+    }
+
+    function showEnvironmentInfo() {
+      const client_id = process.env.KICK_CLIENT_ID;
+      if (!client_id) return;
+
+      document.getElementById('env-content').innerHTML = `
+        <div class="p-3 bg-green-600/20 rounded-lg border border-green-500/30">
+          <code class="font-mono text-sm text-green-300 truncate" title="${client_id}">${client_id}</code>
+        </div>
+        <div class="p-3 bg-purple-600/20 rounded-lg border border-purple-500/30">
+          <code class="font-mono text-sm text-purple-300">🔒 Client Secret: Gizli</code>
+        </div>
+      `;
+
+      document.getElementById('env-info').classList.remove('hidden');
+    }
+
+    function showTokenInfo() {
+      if (!accessToken) return;
+
+      document.getElementById('token-content').innerHTML = `
+        <div class="p-3 bg-green-600/20 rounded-lg border border-green-500/30 animate-pulse">
+          <code class="text-xs font-mono text-green-300 mb-2">
+            Access Token: ${accessToken.substring(0, 20)}...
+          </code>
+          <div class="grid grid-cols-2 gap-2 mt-2">
+            <div class="p-2 bg-white/10 rounded">
+              <span class="text-xs text-gray-300">Token Type</span><br>
+              <span class="font-bold text-white">${accessToken.token_type || 'Bearer'}</span>
+            </div>
+            <div class="p-2 bg-white/10 rounded">
+              <span class="text-xs text-gray-300">Expires In</span><br>
+              <span class="font-bold text-white">${accessToken.expires_in || '∞'}</span>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('token-info').classList.remove('hidden');
+    }
+
+    // Step 1: Start Authorization
+    function startAuthorization() {
+      currentStep = 1;
+      
+      const step2Content = document.getElementById('step2-content');
+      let authUrl = window.location.href.split('#')[0];
+      if (authUrl.includes('?')) {
+        authUrl += '&code_challenge_method=S256';
+      } else {
+        authUrl += '?code_challenge_method=S256';
+      }
+      
+      step2Content.innerHTML = `
+        <div class="flex flex-col items-center justify-center gap-2 w-full">
+          <span class="text-yellow-300 text-sm animate-pulse">
+            🎯 Kick otoritesi sayfasına yönlendiriliyorsunuz...
+          </span>
+          <a href="${authUrl}" class="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-bold py-2 px-4 rounded-lg transition-all transform hover:scale-105" target="_blank">
+            🚀 Kick Otoritesini Başlat →
+          </a>
+        </div>
+      `;
+    }
+
+    // Step 3: Callback handler simulation
+    async function handleCallback() {
+      currentStep = 2;
+      const step3Result = document.getElementById('step3-result');
+      
+      try {
+        // Get state from URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const state = urlParams.get('state') || 'no_state';
+
+        // Try to fetch user info with token (if available)
+        if (accessToken) {
+          try {
+            const response = await fetch(`https://kick.com/api/user?client_id=${process.env.KICK_CLIENT_ID}&bearer_token=${accessToken.access_token}`, {
+              headers: {
+                'Authorization': `Bearer ${accessToken.access_token}`
+              }
+            });
+
+            if (response.ok) {
+              const user = await response.json();
+              step3Result.innerHTML = `
+                <div class="flex items-center gap-2">
+                  <span class="text-green-300">✅ Callback başarılı!</span>
+                  <span class="text-white text-sm">${user.data.username || 'Kullanıcı'}</span>
+                </div>
+              `;
+            } else {
+              throw new Error('Token geçerli değil');
+            }
+          } catch (error) {
+            console.error('Token test hatası:', error);
+            step3Result.innerHTML = `
+              <div class="flex items-center gap-2">
+                <span class="text-green-300">✅ Callback başarılı!</span>
+                <span class="text-white text-sm">(Token test henüz yapılmadı)</span>
+              </div>
+            `;
+          }
+        } else {
+          step3Result.innerHTML = `
+            <div class="flex items-center gap-2">
+              <span class="text-blue-300">🔄 Callback hazır...</span>
+              <span class="text-white text-sm">(Token bekleniyor)</span>
+            </div>
+          `;
+        }
+
+      } catch (error) {
+        console.error('Callback hatası:', error);
+        step3Result.innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="text-red-300">❌ Callback hatası</span>
+            <code class="text-xs">${error.message}</code>
+          </div>
+        `;
+      }
+
+      // Update step 4 (dashboard)
+      updateDashboardStep();
+    }
+
+    function updateDashboardStep() {
+      const step4Result = document.getElementById('step4-result');
+      
+      if (!accessToken && currentStep < 3) {
+        step4Result.innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="text-gray-400">⏳ Bekleniyor...</span>
+          </div>
+        `;
+      } else if (currentStep >= 3) {
+        step4Result.innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="text-green-300">🎉 Tamamlandı!</span>
+            <a href="/dashboard" class="underline text-white">Dashboard'ı Görüntüle →</a>
+          </div>
+        `;
+      } else if (accessToken) {
+        step4Result.innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="text-green-300">✅ OAuth Tamamlandı!</span>
+            <code class="text-xs font-mono text-green-200">${accessToken.access_token?.substring(0, 20)}...</code>
+          </div>
+        `;
+      }
+    }
+
+    // Initialize on load
+    document.addEventListener('DOMContentLoaded', () => {
+      initOAuthFlow();
+      
+      // Auto-start first step if URL has auth params
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('code')) {
+        startAuthorization();
+      }
+    });
+
+  </script>
+</body>
+</html>

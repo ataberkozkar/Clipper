@@ -17,7 +17,12 @@ const USER_INFO_ENDPOINT = "https://api.kick.com/api/v1/user/me";
  * @param {string} authCode - OAuth authorization code
  * @returns {Promise<Object>} Access token ve user info
  */
-export async function createKickTokenExchange(authCode) {
+/**
+ * Global AUTH_STATE_STORE'a erişim için export
+ */
+export const AUTH_STATE_STORE = new Map();
+
+export async function createKickTokenExchange(authCode, codeVerifier, state) {
   try {
     const clientId = process.env.KICK_CLIENT_ID;
     const clientSecret = process.env.KICK_CLIENT_SECRET;
@@ -26,7 +31,12 @@ export async function createKickTokenExchange(authCode) {
       throw new Error("KICK_CLIENT_ID ve KICK_CLIENT_SECRET environment değişkenleri gerekli");
     }
 
-    // Token exchange isteği
+    // Token exchange isteği - redirect_uri OAuth başlatma URL'i ile aynı olmalı
+    const redirectUri = new URL("/api/auth/kick/callback", process.env.NEXT_PUBLIC_URL || "http://localhost:3000").href;
+
+    // Kick OAuth'da state parametresi ve code_verifier gereklidir (PKCE)
+    // Local test için de bu parametreler gerekli
+
     const response = await fetch(TOKEN_ENDPOINT, {
       method: "POST",
       headers: {
@@ -37,7 +47,9 @@ export async function createKickTokenExchange(authCode) {
         client_id: clientId,
         client_secret: clientSecret,
         code: authCode,
-        redirect_uri: `${process.env.NEXT_PUBLIC_URL}/api/auth/kick/callback`,
+        code_verifier: codeVerifier || "", // PKCE için gerekli
+        redirect_uri: redirectUri,
+        state: state || "", // XSRF koruması için gerekli
       }),
     });
 

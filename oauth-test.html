@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>Kick OAuth Test</title>
+  <style>
+    body { font-family: monospace; max-width: 900px; margin: 50px auto; padding: 20px; }
+    .log { background: #f5f5f5; padding: 10px; border-radius: 5px; margin-bottom: 15px; word-break: break-all; font-size: 13px; }
+    .log.error { background: #ffe6e6; color: #cc0000; border-left: 4px solid #cc0000; }
+    .log.success { background: #e6ffe6; color: #009900; border-left: 4px solid #009900; }
+    .log.info { background: #e6f0ff; color: #0066cc; border-left: 4px solid #0066cc; }
+    button { padding: 12px 20px; cursor: pointer; margin: 5px 5px 5px 0; border: 1px solid #ccc; border-radius: 5px; background: #fff; font-family: monospace; }
+    button:hover { background: #f0f0f0; }
+    pre { background: #2a2a2a; color: #f0f0f0; padding: 15px; border-radius: 5px; overflow-x: auto; font-size: 13px; line-height: 1.4; }
+    .header { margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid #eee; }
+    .status { font-weight: bold; font-family: monospace; color: #888; margin-left: 10px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>Kick OAuth Flow Test - State Tracking</h1>
+    <div id="status" class="status">Ready to test OAuth flow...</div>
+  </div>
+
+  <div id="logs"></div>
+
+  <div style="margin-bottom: 20px;">
+    <button onclick="startOAuthFlow()">Kick OAuth'ı Başlat</button>
+    <button onclick="resetTest()">Reset Test</button>
+  </div>
+
+  <h3>Status:</h3>
+  <pre id="statusOutput"></pre>
+
+  <script>
+    const AUTH_STATE_STORE = new Map(); // In-memory state store
+    const KICK_CLIENT_ID = "YOUR_CLIENT_ID_HERE";
+    
+    const statusEl = document.getElementById('status');
+    const logsEl = document.getElementById('logs');
+    const statusOutputEl = document.getElementById('statusOutput');
+    
+    function log(message, type = '') {
+      const div = document.createElement('div');
+      div.className = 'log' + (type ? ' ' + type : '');
+      // Escape HTML to prevent XSS in logs
+      const escaped = message.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      div.innerHTML = escaped; // Allow pre tag's whitespace formatting
+      logsEl.appendChild(div);
+      console.log(message);
+      return div;
+    }
+
+    function updateStatus(text) {
+      statusEl.textContent = text;
+      statusOutputEl.textContent = text;
+    }
+
+    async function startOAuthFlow() {
+      // Code verifier oluştur (PKCE için - base64url hex string)
+      const codeVerifier = crypto.randomUUID(); // UUID benzeri, güvenli random string
+      
+      // SHA-256 hash - PKCE S256 code challenge
+      const encoder = new TextEncoder();
+      const data = encoder.encode(codeVerifier);
+      
+      try {
+        const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        
+        // Base64url encode (PKCE standard)
+        const base64Challenge = btoa(String.fromCharCode(...hashArray))
+          .replace(/\+/g, '-')
+          .replace(/\//g, '_')
+          .replace(/=+$/, '');
+        
+        // Random state (XSRF koruması için ZORUNLU)
+        const state = Math.random().toString(36).substring(2, 14);
+        
+        log(`[🔐 OAuth START]`, 'success');
+        log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
+        
+        log(`[State Management] State: ${state}`, 'info');
+        log(`[State Management] Code Verifier (truncated): ${codeVerifier.substring(0, 20)}...`, 'info');
+        log(`[PKCE S256] Code Challenge (base64url SHA-256): ${base64Challenge.substring(0, 30)}...`);
+        
+        // Store'a kaydet
+        AUTH_STATE_STORE.set(state, {
+          codeVerifier: codeVerifier,
+          createdAt: Date.now(),
+          expiresAt: Date.now() + 15 * 60 * 1000 // 15 dakika
+        });
+        
+        log(`[State Management] Store size: ${AUTH_STATE_STORE.size}`, 'info');
+        
+        // Kick OAuth URL oluştur
+        const authUrl = new URL('https://id.kick.com/oauth/authorize');
+        authUrl.searchParams.set('response_type', 'code');
+        authUrl.searchParams.set('client_id', KICK_CLIENT_ID);
+        authUrl.searchParams.set('redirect_uri', 'http://localhost:3000/api/auth/kick/callback');
+        authUrl.searchParams.set('code_challenge_method', 'S256');
+        authUrl.searchParams.set('code_challenge', base64Challenge);
+        authUrl.searchParams.set('state', state);
+        authUrl.searchParams.set('scope', 'stream:read stream:write user:read');
+        
+        // Debug log - state ve challenge bilgileri
+        log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
+        log(`[Kick OAuth] Auth URL oluşturuldu`, 'success');
+        log(`[Kick OAuth] Redirect URI: ${authUrl.searchParams.get('redirect_uri')}`, 'info');
+        log(`[Kick OAuth] State: ${state.substring(0, 20)}...`, 'info');
+        log(`[Kick OAuth] Code Challenge Method: S256`, 'info');
+        log(`[Kick OAuth] Redirecting to Kick: ${authUrl.toString().substring(0, 200)}...`);
+        
+        // Yeni tab aç (Kick auth page)
+        window.open(authUrl.toString(), '_blank');
+        
+        log(`[OAuth Flow] OAuth sayfası yeni tab'da açıldı. "İzin Ver" butonuna tıkla.`, 'success');
+        log(`[OAuth Flow] Callback'e döndüğünde burayı yenile veya test sayfayı kapat.`);
+        
+      } catch (error) {
+        log(`[❌ HATA] OAuth başlatma hatası: ${error.message}`, 'error');
+        console.error(error);
+      }
+    }
+
+    function resetTest() {
+      AUTH_STATE_STORE.clear();
+      logsEl.innerHTML = '';
+      updateStatus('Ready to test OAuth flow...');
+      log(`[Test] State store temizlendi. Yeni test için "Kick OAuth'ı Başlat" butonuna tıkla.`, 'info');
+    }
+
+    // Console'a state bilgilerini yaz (debug için)
+    console.log("%c Kick OAuth State Store Demo", "color: #2196F3; font-weight: bold;");
+    console.log("OAuth flow'u başlat ve callback'de state doğrulaması kontrol edilebilir.");
+  </script>
+</body>
+</html>

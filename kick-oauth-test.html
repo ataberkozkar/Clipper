@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kick OAuth Test - Manual Consent Flow</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      max-width: 900px;
+      margin: 2rem auto;
+      padding: 1rem;
+      background: #f8fafc;
+    }
+    .container {
+      background: white;
+      border-radius: 12px;
+      padding: 2rem;
+      box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+    }
+    h1 { color: #0f766e; margin-top: 0; }
+    .status-box {
+      padding: 1rem;
+      border-radius: 8px;
+      margin: 1rem 0;
+      background: #f0fdf4;
+      border-left: 4px solid #22c55e;
+    }
+    .button-group { display: flex; gap: 1rem; margin: 1.5rem 0; flex-wrap: wrap; }
+    button {
+      padding: 0.75rem 1.5rem;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: none;
+      font-size: 1rem;
+    }
+    button.primary {
+      background: #0f766e;
+      color: white;
+    }
+    button.primary:hover { background: #0d5e56; }
+    button.secondary {
+      background: #64748b;
+      color: white;
+    }
+    button.secondary:hover { background: #475569; }
+    .info-box {
+      background: #eff6ff;
+      border-left: 4px solid #3b82f6;
+      padding: 1rem;
+      border-radius: 0 8px 8px 0;
+      margin: 1rem 0;
+    }
+    .step {
+      background: #f8fafc;
+      border-left: 4px solid #0f766e;
+      padding: 1.5rem;
+      margin: 1rem 0;
+      border-radius: 0 8px 8px 0;
+    }
+    .result {
+      background: #1e293b;
+      color: #e2e8f0;
+      padding: 1.5rem;
+      border-radius: 8px;
+      margin: 1rem 0;
+      font-family: 'Courier New', monospace;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .loading {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 3px solid #e2e8f0;
+      border-radius: 50%;
+      border-top-color: #0f766e;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .error { background: #fef2f2 !important; border-left-color: #ef4444 !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔐 Kick OAuth 2.1 Manuel Test</h1>
+    
+    <div class="info-box">
+      <strong>Bilgi:</strong> Bu sayfa Kick OAuth 2.1 authorization flow'unu manuel test etmek için kullanılır.
+      PKCE S256, XSRF state koruması ve AUTH_STATE_STORE ile çalışır.
+      
+      <strong>Test Senaryosu:</strong>
+      1. Authorization URL al -> Kullanıcı Kick'in consent sayfasına yönlendirilir
+      2. Kabul butonuna tıkla -> Token exchange API çağrısı yapılır
+      3. Dashboard'a geri dönülür
+    </div>
+
+    <div id="status" class="status-box">
+      <strong>Durum:</strong> Hazır - Authorization URL al butonuna tıklayın
+    </div>
+
+    <div class="button-group">
+      <button class="primary" onclick="getAuthorizationUrl()">🚀 Authorization URL Al</button>
+      <button class="secondary" onclick="clearState()">🗑️ State'yi Temizle</button>
+    </div>
+
+    <div id="step-container"></div>
+
+    <div id="result-box" style="display:none;">
+      <h3>API Response:</h3>
+      <div id="api-result" class="result"></div>
+      <div class="button-group">
+        <button class="secondary" onclick="retryOAuth()">🔄 Tekrar Dene</button>
+      </div>
+    </div>
+
+    <div style="margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #e2e8f0;">
+      <strong>Teknik Detaylar:</strong><br>
+      PKCE Method: S256 (SHA-256 code challenge)<br>
+      State Timeout: 15 dakika<br>
+      Redirect URI: /api/auth/kick/callback
+    </div>
+  </div>
+
+  <script>
+    // OAuth state ve kod yönetimi için API'leri kullanıyoruz
+    let authUrl = null;
+    
+    // Mock backend API fonksiyonları - gerçek endpoint'ler /api/auth/kick/*
+    
+    async function getAuthorizationUrl() {
+      try {
+        const btn = event.target;
+        btn.textContent = 'Loading...';
+        btn.disabled = true;
+        
+        const statusEl = document.getElementById('status');
+        statusEl.innerHTML = '<strong>Durum:</strong> Authorization URL alınıyor...<br><span class="loading"></span>';
+        
+        // Backend /api/auth/kick/start endpoint'ine POST isteği gönder
+        const startUrl = 'http://localhost:3000/api/auth/kick/start';
+        console.log('[OAuth Test] POST', startUrl);
+        
+        const response = await fetch(startUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+        
+        // JSON parse etmeye çalış, başarısızsa text olarak al
+        let data;
+        try {
+          data = await response.json();
+        } catch (e) {
+          const text = await response.text();
+          console.log('[OAuth Test] Response text:', text.substring(0, 200));
+          data = { status: 'ok', url: text };
+        }
+        
+        authUrl = data.url;
+        
+        if (authUrl) {
+          displayStep(`
+            <h4>✅ Authorization URL hazır!</h4>
+            <p>Aşağıdaki link'e tıklayarak Kick consent sayfasını açabilirsiniz:</p>
+            <div style="background: #e0f2fe; padding: 1rem; border-radius: 6px; word-break: break-all;">
+              <a href="${authUrl}" target="_blank" style="color: #0369a1;">
+                ${authUrl}
+              </a>
+            </div>
+            <p><strong>Neyi yapacağız:</strong> Bu link'i açtığınızda Kick OAuth consent sayfasını göreceksiniz. 
+            "Accept" butonuna tıkladığınızda token exchange yapılacak.</p>
+          `);
+          
+          statusEl.innerHTML = '<strong>Durum:</strong> Authorization URL hazır - Link\'i tıklayın!';
+          document.getElementById('result-box').style.display = 'block';
+          document.getElementById('api-result').textContent = JSON.stringify({ url: authUrl }, null, 2);
+        } else {
+          throw new Error('Authorization URL alınamadı');
+        }
+        
+      } catch (error) {
+        console.error('[OAuth Test] Hata:', error);
+        const statusEl = document.getElementById('status');
+        statusEl.innerHTML = `<strong>Durum:</strong> HATA<br><span class="loading"></span><br>${escapeHtml(error.message)}`;
+        statusEl.classList.add('error');
+      } finally {
+        const btn = event.target;
+        btn.textContent = '🚀 Authorization URL Al';
+        btn.disabled = false;
+      }
+    }
+    
+    function displayStep(html) {
+      const container = document.getElementById('step-container');
+      container.innerHTML += `<div class="step">${html}</div>`;
+      window.scrollTo(0, document.body.scrollHeight);
+    }
+    
+    async function retryOAuth() {
+      await getAuthorizationUrl();
+    }
+    
+    function clearState() {
+      authUrl = null;
+      localStorage.removeItem('kick_oauth_state');
+      
+      const statusEl = document.getElementById('status');
+      statusEl.innerHTML = '<strong>Durum:</strong> State temizlendi';
+      statusEl.classList.remove('error');
+      document.getElementById('step-container').innerHTML = '';
+      document.getElementById('result-box').style.display = 'none';
+    }
+    
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+    
+    // Sayfa yüklendiğinde status'u göster
+    window.addEventListener('load', () => {
+      console.log('[OAuth Test] Sayfa yüklendi - /api/auth/kick/start endpoint kullanılabiliyor');
+      
+      // LocalStorage'dan eski state'i kontrol et (15 dk timeout)
+      const savedState = localStorage.getItem('kick_oauth_state');
+      if (savedState) {
+        try {
+          const { url, created_at, code_verifier } = JSON.parse(savedState);
+          const now = Date.now();
+          const timeoutMs = 15 * 60 * 1000; // 15 dakika
+          
+          if (now - created_at < timeoutMs) {
+            console.log('[OAuth Test] LocalStorage'dan state bulundu:', { url, code_verifier });
+            authUrl = url;
+            
+            displayStep(`
+              <h4>📦 Önceki State Bulundu!</h4>
+              <p>Bu state daha önce oluşturulmuş (15 dakika içinde). Şimdi kullanabiliriz.</p>
+              <div style="background: #e0f2fe; padding: 1rem; border-radius: 6px;">
+                <a href="${url}" target="_blank" style="color: #0369a1;">${url}</a>
+              </div>
+            `);
+          } else {
+            console.log('[OAuth Test] State timeout oldu (15 dakika geçti).');
+            localStorage.removeItem('kick_oauth_state');
+          }
+        } catch (e) {
+          console.error('[OAuth Test] State parse hatası:', e);
+        }
+      }
+    });
+  </script>
+</body>
+</html>

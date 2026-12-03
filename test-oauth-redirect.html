@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clipper - OAuth Kicks Test</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.98);
+            border-radius: 16px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+        }
+        .header { margin-bottom: 30px; }
+        .header h1 { 
+            color: #1a1a2e; 
+            font-size: 28px; 
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+        .header p { color: #666; font-size: 15px; }
+        .kick-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: linear-gradient(135deg, #ff416c 0%, #ff4b2b 100%);
+            color: white;
+            border: none;
+            padding: 16px 32px;
+            border-radius: 12px;
+            font-size: 17px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            box-shadow: 0 4px 15px rgba(255, 65, 108, 0.3);
+            width: 100%;
+            max-width: 350px;
+        }
+        .kick-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(255, 65, 108, 0.5);
+        }
+        .kick-btn:active { transform: translateY(-1px); }
+        .kick-btn.loading { opacity: 0.8; pointer-events: none; transform: none !important; box-shadow: none !important; }
+        .kick-logo { width: 36px; height: 36px; background: white; border-radius: 9px; display: flex; 
+            align-items: center; justify-content: center; padding: 4px; }
+        .kick-logo svg { width: 100%; height: 100%; }
+        .status {
+            margin-top: 24px;
+            padding: 16px;
+            border-radius: 10px;
+            display: none;
+            font-size: 15px;
+            line-height: 1.6;
+            text-align: left;
+        }
+        .status.success { 
+            background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%); 
+            color: #155724; 
+            border: 1px solid #b8df9e;
+        }
+        .status.error { 
+            background: linear-gradient(135deg, #f8d7da 0%, #f5c6cb 100%); 
+            color: #721c24; 
+            border: 1px solid #f5b7b1;
+        }
+        .info-box {
+            background: linear-gradient(135deg, #e9ecef 0%, #dee2e6 100%);
+            border-radius: 8px;
+            padding: 14px;
+            margin-top: 24px;
+            font-size: 14px;
+            color: #495057;
+            text-align: left;
+        }
+        .info-box strong { color: #343a40; }
+        code { 
+            background: rgba(69, 72, 78, 0.1); 
+            padding: 4px 10px; 
+            border-radius: 6px; 
+            font-size: 14px; 
+            color: #c7254e;
+            font-family: 'Consolas', 'Monaco', monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>
+                <span style="font-size: 40px;">🚀</span>
+                Clipper OAuth Test (Kick)
+            </h1>
+            <p>Kick ile giriş yapıp video paylaşımını test et!</p>
+        </div>
+        
+        <button id="oauthBtn" class="kick-btn">
+            <svg class="kick-logo" viewBox="0 0 24 24" fill="#ff416c">
+                <path d="M3 3h18v18H3V3zm16.5 8c-.276 0-.524.11-.707.293L15.5 14.5l-2.793-2.793a.995.995 0 00-1.414 0L7.5 11.5l-2.293-2.293c-.387-.387-.387-1.016 0-1.414l7.5-7.5h3.5v3.5l-7.5 7.5a.995.995 0 000 1.414L11.5 11.5l2.793 2.793c.387.387 1.016.387 1.414 0l4.5-4.5c.183-.183.293-.43.293-.707v-3h3v3z"/>
+            </svg>
+            Kick ile Giriş Yap
+        </button>
+        
+        <div id="status" class="status"></div>
+        
+        <div class="info-box">
+            <strong>💡 Nasıl Çalışır?</strong><br>
+            Butona tıkla → Yeni sekmede Kick OAuth sayfası açılacak<br>
+            Giriş yap ve yetkileri ver → Callback'e yönlendirileceksin<br>
+            Code alınıp token exchange yapılacak ✅<br><br>
+            <strong>⚠️ Önemli:</strong><br>
+            - PKCE (code_challenge) ile güvenli OAuth akışı<br>
+            - Random state parametresi korunuyor<br>
+            - Doğru Kick OAuth endpoint kullanılıyor
+        </div>
+    </div>
+
+    <script>
+        // .env dosyasındaki değerleri kullan
+        const KICK_CLIENT_ID = '01M7P36ZV46WE1A4RTBFPA88H6';
+        const REDIRECT_URI = 'http://127.0.0.1:3000/callback';
+        
+        const statusEl = document.getElementById('status');
+        const btn = document.getElementById('oauthBtn');
+        
+        // Code verifier oluştur (PKCE için)
+        function generateCodeVerifier(length = 64) {
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
+            let verifier = '';
+            for (let i = 0; i < length; i++) {
+                verifier += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return verifier;
+        }
+        
+        // Code challenge hesapla (SHA256 + base64url)
+        async function generateCodeChallenge(verifier) {
+            const msgBuffer = new TextEncoder().encode(verifier);
+            const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            const base64Chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+            let challenge = '';
+            for (let i = 0; i < hashArray.length; i++) {
+                challenge += base64Chars.charAt(hashArray[i] % 64);
+            }
+            return challenge;
+        }
+        
+        // OAuth URL oluştur
+        async function buildOAuthUrl() {
+            const codeVerifier = generateCodeVerifier();
+            const codeChallenge = await generateCodeChallenge(codeVerifier);
+            
+            // State için random string
+            const state = btoa(Math.random().toString(36) + Date.now()).replace(/=+$/, '');
+            
+            // Kick OAuth endpoint (doğru URL!)
+            const authUrl = new URL('https://id.kick.com/oauth/authorize');
+            authUrl.searchParams.set('client_id', KICK_CLIENT_ID);
+            authUrl.searchParams.set('response_type', 'code');
+            authUrl.searchParams.set('redirect_uri', REDIRECT_URI);
+            authUrl.searchParams.set('scope', 'read:users,read:channels');
+            authUrl.searchParams.set('code_challenge', codeChallenge);
+            authUrl.searchParams.set('code_challenge_method', 'S256');
+            authUrl.searchParams.set('state', state);
+            
+            // Code verifier'i sessionStorage'a kaydet (callback'de kullanacağız)
+            sessionStorage.setItem('kick_code_verifier', codeVerifier);
+            sessionStorage.setItem('kick_state', state);
+            
+            console.log('[OAuth] Code Verifier:', codeVerifier);
+            console.log('[OAuth] Code Challenge:', codeChallenge);
+            console.log('[OAuth] State:', state);
+            console.log('[OAuth] Auth URL:', authUrl.toString());
+            
+            return authUrl.toString();
+        }
+        
+        btn.addEventListener('click', async () => {
+            if (btn.classList.contains('loading')) return;
+            
+            btn.classList.add('loading');
+            
+            try {
+                const authUrl = await buildOAuthUrl();
+                
+                // Yeni sekmede Kick OAuth sayfasını aç
+                window.open(authUrl, '_blank');
+                
+                showStatus('⏳ Kick yetki sayfası yeni sekmede açıldı. Lütfen "Giriş Yap" butonuna tıklayın ve yetkileri verin...', false);
+            } catch (error) {
+                console.error('[OAuth Error]', error);
+                showStatus('❌ OAuth URL oluşturulurken hata: ' + error.message, true);
+                btn.classList.remove('loading');
+            }
+        });
+
+        // Sayfa yüklendiğinde query parametrelerini kontrol et
+        const url = new URL(window.location.href);
+        const params = new URLSearchParams(url.search);
+        
+        if (params.has('code')) {
+            const code = decodeURIComponent(params.get('code'));
+            const stateParam = params.get('state');
+            
+            // State'i doğrula
+            const savedState = sessionStorage.getItem('kick_state');
+            if (savedState && stateParam !== savedState) {
+                showStatus(`⚠️ <strong>State Uyuşmazlığı:</strong><br>Beklenmeyen bir OAuth callback'i aldınız. Güvenlik nedeni ile işlem iptal ediliyor.`, false);
+                btn.classList.remove('loading');
+                return;
+            }
+            
+            // Code'u backend'e POST et (token exchange için)
+            const backendUrl = `${window.location.origin}/api/auth/kick/callback`;
+            
+            fetch(backendUrl, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    code: code,
+                    state: stateParam
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) {
+                    showStatus(`❌ <strong>Token Exchange Hatası:</strong><br>${data.message || data.error}`, true);
+                    btn.classList.remove('loading');
+                } else {
+                    showStatus(`✅ <strong>Token Exchange Başarılı!</strong><br><br>Token alındı ve API'ye gönderildi.`, false);
+                    console.log('[Success] User:', data.user, 'Token expires at:', data.tokenExpiresAt);
+                }
+            })
+            .catch(err => {
+                console.error('[Callback Error]', err);
+                showStatus(`❌ <strong>Backend Bağlantı Hatası:</strong><br>${err.message || 'Server yanıt vermedi'}`, true);
+                btn.classList.remove('loading');
+            });
+        } else if (params.has('error')) {
+            const error = decodeURIComponent(params.get('error') || '');
+            const errorDesc = decodeURIComponent(params.get('error_description') || '');
+            
+            showStatus(`❌ <strong>OAuth Hatası:</strong><br>${error} - ${errorDesc}`, true);
+            btn.classList.remove('loading');
+        }
+
+        function showStatus(msg, isError = false) {
+            statusEl.innerHTML = msg;
+            statusEl.style.display = 'block';
+            statusEl.className = 'status ' + (isError ? 'error' : 'success');
+        }
+    </script>
+</body>
+</html>

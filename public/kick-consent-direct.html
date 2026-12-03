@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>Kick OAuth Consent Test - Direkt Link</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { 
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+      max-width: 800px; margin: 20px auto; padding: 20px; 
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+      min-height: 100vh; color: white; line-height: 1.6;
+    }
+    .card { 
+      background: white; border-radius: 16px; padding: 30px; 
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3); margin-top: 20px; color: #1e293b;
+    }
+    h1 { margin: 0 0 15px 0; font-size: 24px; text-align: center; }
+    .subtitle { text-align: center; color: #64748b; margin-bottom: 25px; }
+    
+    .url-box { 
+      background: #f1f5f9; padding: 20px; border-radius: 10px; 
+      font-family: monospace; font-size: 13px; word-break: break-all; 
+      margin-top: 15px; line-height: 1.8;
+    }
+    
+    .copy-btn {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white; padding: 12px 24px; border: none; border-radius: 8px;
+      font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 10px;
+    }
+    
+    .status { 
+      background: #dcfce7; padding: 15px; border-radius: 8px; 
+      margin-bottom: 20px; color: #166534; border-left: 4px solid #22c55e;
+    }
+    
+    .info { 
+      background: #dbeafe; padding: 15px; border-radius: 8px; 
+      margin-top: 15px; color: #1e40af; border-left: 4px solid #3b82f6;
+    }
+    
+    code { 
+      background: #f1f5f9; padding: 2px 6px; border-radius: 4px; 
+      font-size: 12px; color: #1e40af; 
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>🚀 Kick OAuth Consent Test</h1>
+    
+    <div class="status">
+      ✅ Authorization URL hazırlendi! Bu linke tıkla, consent sayfası açılacak.
+    </div>
+
+    <div id="url-display" class="url-box"></div>
+
+    <button class="copy-btn" onclick="copyUrl()">URL'yi Kopyala</button>
+    
+    <br>
+
+    <button class="copy-btn" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);" onclick="openInBrowser()">Tarayıcıda Aç ⚡</button>
+
+    <div class="info">
+      📋 <strong>Nasıl Çalışır:</strong><br>
+      1. Yukarıdaki linke tıkla veya "Tarayıcıda Aç" butonuna bas<br>
+      2. Kick consent sayfası açılacak<br>
+      3. "İzin Ver" butonuna tıkla<br>
+      4. Callback endpoint'den yönlendirileceksin<br>
+    </div>
+
+    <div class="info">
+      🎯 <strong>PKCE S256 Detayları:</strong><br>
+      • Code Challenge Method: S256<br>
+      • Redirect URI: http://127.0.0.1:3000/api/auth/kick/callback<br>
+      • State koruması aktif
+    </div>
+
+    <script>
+      // PKCE challenge oluştur
+      async function generatePKCE() {
+        const codeVerifier = btoa(Math.random().toString(36) + String.fromCharCode(65, 106))
+          .replace(/[^a-z0-9]/g, '')
+          .substring(0, 43);
+
+        const encoder = new TextEncoder();
+        const data = encoder.encode(codeVerifier);
+        const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
+        const challengeArray = Array.from(new Uint8Array(hashBuffer));
+        const codeChallenge = btoa(String.fromCharCode(...challengeArray));
+
+        const state = 'oauth-state-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+        const redirectURI = 'http://127.0.0.1:3000/api/auth/kick/callback';
+
+        const authURL = `https://www.kick.com/oauth/authorize?client_id=25688e75d3b0d71936646e7e&redirect_uri=${encodeURIComponent(redirectURI)}&response_type=code&code_challenge=${codeChallenge}&code_challenge_method=S256&state=${state}`;
+
+        return { authURL, codeVerifier, codeChallenge, state };
+      }
+
+      // PKCE oluştur ve göster
+      generatePKCE().then(data => {
+        document.getElementById('url-display').textContent = '📍 Authorization URL:\n' + data.authURL;
+        console.log('✅ PKCE Challenge oluşturuldu!', data);
+        console.log('Code Verifier:', data.codeVerifier);
+      });
+
+      function copyUrl() {
+        const urlDisplay = document.getElementById('url-display');
+        const textToCopy = '📍 Authorization URL:\n' + urlDisplay.textContent.replace('📍 Authorization URL:\n', '');
+        
+        navigator.clipboard.writeText(textToCopy).then(() => {
+          alert('✅ Authorization URL kopyalandı!');
+        });
+      }
+
+      function openInBrowser() {
+        generatePKCE().then(data => {
+          window.location.href = data.authURL;
+        });
+      }
+
+      // Sayfa yüklendiğinde console mesajı
+      console.log('🌐 OAuth Console Debug Mode:\n  - PKCE challenge otomatik oluşturulacak\n  - Authorization URL\'ye yönlendirileceksin');
+    </script>
+  </div>
+</body>
+</html>
